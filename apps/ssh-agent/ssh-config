@@ -1,0 +1,7 @@
+# Add to ~/.ssh/config.
+# UseKeychain works only with Apple's OpenSSH. IgnoreUnknown keeps other OpenSSH builds from failing on it.
+Host github.com
+  IgnoreUnknown UseKeychain
+  AddKeysToAgent yes
+  UseKeychain yes
+  IdentityFile ~/.ssh/id_ed25519
