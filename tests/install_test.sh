@@ -114,6 +114,18 @@ test_ssh_agent_conflict_is_skipped() {
   teardown
 }
 
+test_ssh_agent_is_shared() {
+  setup
+  command -v zsh >/dev/null && command -v ssh-agent >/dev/null || { teardown; return; }
+  sock="$T/agent.sock"
+  run --modules "zsh ssh-agent" --set GREETING=0 --set SSH_AGENT_SOCK="$sock"
+  check '[ "$(env -u SSH_AUTH_SOCK zsh -ic "print \$SSH_AUTH_SOCK" 2>/dev/null | tail -1)" = "$sock" ]' "shell does not use SSH_AGENT_SOCK"
+  env -u SSH_AUTH_SOCK zsh -ic true >/dev/null 2>&1
+  check '[ "$(pgrep -f "ssh-agent -a $sock" | wc -l | tr -d " ")" = 1 ]' "shells did not share one agent"
+  pkill -f "ssh-agent -a $sock" 2>/dev/null
+  teardown
+}
+
 test_ssh_github_conflict_is_skipped() {
   setup
   printf 'Host github.com\n  User git\n' >> "$HOME/.ssh/config"

@@ -13,18 +13,18 @@
 - You type the passphrase once after each reboot. Interactive shells show a reminder until you do.
 
 ## Install
-1. Remove any older `ssh-agent` lines from `~/.zshrc`.
+1. Remove any older `ssh-agent` lines from `~/.zshrc`. If they already use `~/.ssh/agent.sock`, the running agent and its loaded key stay in use.
 2. Remove any `Host github.com` block from `~/.ssh/config`.
 3. Install the modules. Set `SSH_KEY` if you use a different key:
    ```
    ./install.sh --modules "zsh git vim ssh ssh-agent" --set SSH_KEY=~/.ssh/id_ed25519
    ```
-4. Stop the old agents and start a new shell:
+4. Start a new shell:
    ```
-   pkill -x ssh-agent
    exec zsh
    ```
-5. Load the key:
+   If `pgrep -lx ssh-agent` lists more than one agent, stop them all with `pkill -x ssh-agent` and start a new shell again. Do not do this if only the shared agent runs: it removes the loaded key.
+5. Load the key, if `ssh-add -l` does not list it:
    ```
    ssh-add ~/.ssh/id_ed25519
    ```
