@@ -1,0 +1,45 @@
+# Example settings for install.sh. Copy this file, edit it, and run:
+#   ./install.sh --config path/to/install.conf
+# install.sh saves the settings it used to MBC_DIR/install.conf and reads
+# them on the next run. Command-line options override this file.
+# Use absolute paths, $HOME, or a leading ~/.
+
+# Where install.sh copies the config fragments. Your dotfiles point here,
+# not at the clone.
+MBC_DIR="$HOME/.config/mbconfigs"
+
+# Modules to install. Remove a module to remove its block on the next run.
+#   zsh        Source zsh/init.zsh from ZSHRC (aliases, PATH, OS settings)
+#   git        Include git/gitconfig from GITCONFIG
+#   vim        Source vim/vimrc from VIMRC
+#   ssh        Include ssh/config from SSH_CONFIG (github.com settings)
+#   ssh-agent  Share one ssh-agent across shells (needs zsh)
+#   ghostty    Copy the Ghostty config if none exists
+#   zed        Copy the Zed settings if none exist
+#   vscode     Copy the VS Code settings if none exist
+MODULES="zsh git vim"
+
+# zsh: print a greeting in new shells (1 or 0).
+GREETING=1
+
+# git: push to GitHub over SSH. Fetch and clone stay on HTTPS (1 or 0).
+GIT_SSH_PUSH=1
+
+# ssh and ssh-agent
+SSH_KEY="$HOME/.ssh/id_ed25519"
+SSH_AGENT_SOCK="$HOME/.ssh/agent.sock"
+# 1: use the shared agent only in SSH sessions. Local macOS logins keep the
+# system agent and Keychain integration.
+SSH_AGENT_ONLY_REMOTE=0
+
+# Dotfiles to change
+ZSHRC="$HOME/.zshrc"
+GITCONFIG="$HOME/.gitconfig"
+VIMRC="$HOME/.vimrc"
+SSH_CONFIG="$HOME/.ssh/config"
+
+# App config targets
+GHOSTTY_CONFIG="$HOME/.config/ghostty/config.ghostty"
+ZED_SETTINGS="$HOME/.config/zed/settings.json"
+# macOS default. On Linux: $HOME/.config/Code/User/settings.json
+VSCODE_SETTINGS="$HOME/Library/Application Support/Code/User/settings.json"

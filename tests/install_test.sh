@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# Tests for install.sh. Each test runs in a temporary HOME.
+# Run: tests/install_test.sh
+
+set -uo pipefail
+
+REPO_DIR=$(cd "$(dirname "$0")/.." && pwd -P)
+INSTALL="$REPO_DIR/install.sh"
+PASS=0 FAIL=0
+
+fail() { printf '    FAIL: %s\n' "$*"; FAIL=$((FAIL + 1)); }
+ok() { PASS=$((PASS + 1)); }
+check() { if eval "$1"; then ok; else fail "$2"; fi; }
+
+setup() {
+  T=$(mktemp -d)
+  T=$(cd "$T" && pwd -P)
+  export HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config"
+  unset MBC_DIR
+  mkdir -p "$HOME/.ssh"
+  chmod 700 "$HOME/.ssh"
+  printf 'export FOO=1\nalias ll="ls -l"\n' > "$HOME/.zshrc"
+  printf '[user]\n\tname = Test User\n\temail = test@example.com\n[core]\n\teditor = nano\n' > "$HOME/.gitconfig"
+  printf 'set number\n' > "$HOME/.vimrc"
+  printf 'Host example.com\n  User alice\n' > "$HOME/.ssh/config"
+  chmod 600 "$HOME/.ssh/config"
+  touch "$HOME/.ssh/id_ed25519"
+  mkdir -p "$T/orig"
+  cp "$HOME/.zshrc" "$HOME/.gitconfig" "$HOME/.vimrc" "$HOME/.ssh/config" "$T/orig/"
+}
+
+teardown() { rm -rf "$T"; }
+
+run() { "$INSTALL" "$@" >"$T/out" 2>&1; }
+
+count_marks() { grep -c '>>> mbconfigs >>>' "$1"; }
+
+test_dry_run_changes_nothing() {
+  setup
+  run --dry-run --modules "zsh git vim ssh"
+  check '[ ! -e "$HOME/.config/mbconfigs" ]' "dry run created MBC_DIR"
+  check 'cmp -s "$HOME/.zshrc" "$T/orig/.zshrc"' "dry run changed .zshrc"
+  check 'grep -q "would change" "$T/out"' "dry run did not show a diff"
+  teardown
+}
+
+test_install_adds_one_block_and_keeps_content() {
+  setup
+  run --modules "zsh git vim ssh"
+  for f in .zshrc .gitconfig .vimrc .ssh/config; do
+    check '[ "$(count_marks "$HOME/$f")" = 1 ]' "$f does not have one block"
+  done
+  check 'grep -q "alias ll" "$HOME/.zshrc"' ".zshrc lost user content"
+  check '[ "$(head -1 "$HOME/.gitconfig" | grep -c mbconfigs)" = 1 ]' "git block is not at the top"
+  check '[ "$(tail -1 "$HOME/.zshrc" | grep -c mbconfigs)" = 1 ]' "zsh block is not at the bottom"
+  check '[ -f "$HOME/.config/mbconfigs/zsh/init.zsh" ]' "files not copied to MBC_DIR"
+  check '[ -f "$HOME/.config/mbconfigs/install.conf" ]' "install.conf not saved"
+  teardown
+}
+
+test_rerun_is_idempotent() {
+  setup
+  run --modules "zsh git vim ssh"
+  mkdir -p "$T/first"
+  cp "$HOME/.zshrc" "$HOME/.gitconfig" "$HOME/.vimrc" "$HOME/.ssh/config" "$T/first/"
+  run
+  for f in .zshrc .gitconfig .vimrc config; do
+    src="$HOME/$f"; [ "$f" = config ] && src="$HOME/.ssh/config"
+    check 'cmp -s "$src" "$T/first/$f"' "second run changed $f"
+  done
+  check 'grep -q "ssh" "$HOME/.config/mbconfigs/settings.zsh"' "saved modules were not reused"
+  teardown
+}
+
+test_user_git_settings_win() {
+  setup
+  run --modules git
+  check '[ "$(git config --global --includes core.editor)" = nano ]' "repo core.editor overrode the user value"
+  check '[ "$(git config --global --includes url.git@github.com:.pushinsteadof)" = https://github.com/ ]' "pushInsteadOf not set"
+  check '[ -z "$(git config --global --includes url.git@github.com:.insteadof)" ]' "insteadOf is set"
+  run --set GIT_SSH_PUSH=0
+  check '[ -z "$(git config --global --includes url.git@github.com:.pushinsteadof)" ]' "GIT_SSH_PUSH=0 did not remove pushInsteadOf"
+  teardown
+}
+
+test_ssh_include_scope() {
+  setup
+  run --modules ssh --set SSH_KEY=~/.ssh/id_ed25519
+  check 'ssh -G -F "$HOME/.ssh/config" github.com 2>/dev/null | grep -qx "identityfile $HOME/.ssh/id_ed25519"' "ssh IdentityFile not rendered"
+  check 'ssh -G -F "$HOME/.ssh/config" example.com 2>/dev/null | grep -qx "user alice"' "user Host block broke"
+  check '[ "$(stat -f %Lp "$HOME/.config/mbconfigs/ssh/config" 2>/dev/null || stat -c %a "$HOME/.config/mbconfigs/ssh/config")" = 600 ]' "ssh config not mode 600"
+  teardown
+}
+
+test_zsh_loads() {
+  setup
+  command -v zsh >/dev/null || { teardown; return; }
+  run --modules zsh --set GREETING=0
+  check 'zsh -ic "alias amend" 2>/dev/null | grep -q force-with-lease' "zsh aliases not loaded"
+  check '[ "$(zsh -ic "print \$FOO" 2>/dev/null)" = 1 ]' "user .zshrc content not loaded"
+  printf 'alias amend=mine\n' > "$HOME/.zshrc.local"
+  check '[ "$(zsh -ic "alias amend" 2>/dev/null)" = "amend=mine" ]' ".zshrc.local does not override"
+  teardown
+}
+
+test_ssh_agent_conflict_is_skipped() {
+  setup
+  printf 'eval "$(ssh-agent -s)"\n' >> "$HOME/.zshrc"
+  run --modules "zsh ssh-agent"
+  check 'grep -q "already sets up ssh-agent" "$T/out"' "no conflict warning"
+  check '! grep -q ssh-agent "$HOME/.config/mbconfigs/settings.zsh"' "ssh-agent installed despite conflict"
+  run --modules "zsh ssh-agent" --force
+  check 'grep -q ssh-agent "$HOME/.config/mbconfigs/settings.zsh"' "--force did not install ssh-agent"
+  teardown
+}
+
+test_ssh_github_conflict_is_skipped() {
+  setup
+  printf 'Host github.com\n  User git\n' >> "$HOME/.ssh/config"
+  run --modules ssh
+  check '[ "$(count_marks "$HOME/.ssh/config")" = 0 ]' "ssh block added despite conflict"
+  teardown
+}
+
+test_removed_module_removes_block() {
+  setup
+  run --modules "zsh vim"
+  run --modules zsh
+  check 'cmp -s "$HOME/.vimrc" "$T/orig/.vimrc"' "vim block not removed"
+  teardown
+}
+
+test_uninstall_restores_files() {
+  setup
+  run --modules "zsh git vim ssh"
+  run --uninstall
+  for f in .zshrc .gitconfig .vimrc; do
+    check 'cmp -s "$HOME/$f" "$T/orig/$f"' "uninstall did not restore $f"
+  done
+  check 'cmp -s "$HOME/.ssh/config" "$T/orig/config"' "uninstall did not restore ssh config"
+  check '[ -n "$(ls "$HOME/.config/mbconfigs/backups")" ]' "no backups made"
+  teardown
+}
+
+test_custom_dir_and_paths() {
+  setup
+  mkdir -p "$T/dots"
+  printf 'set hlsearch\n' > "$T/dots/vimrc"
+  run --dir "$T/stable dir" --modules vim --set VIMRC="$T/dots/vimrc"
+  check 'grep -q "$T/stable dir/vim/vimrc" "$T/dots/vimrc"' "custom dir or VIMRC not used"
+  check 'cmp -s "$HOME/.vimrc" "$T/orig/.vimrc"' "default .vimrc was changed"
+  check 'vim -Nu "$T/dots/vimrc" -i NONE -es -c "if &relativenumber | qa! | else | cq | endif" </dev/null' "vim did not load the repo vimrc"
+  teardown
+}
+
+test_moved_clone_keeps_working() {
+  setup
+  cp -R "$REPO_DIR" "$T/clone"
+  "$T/clone/install.sh" --modules zsh --set GREETING=0 >/dev/null 2>&1
+  rm -rf "$T/clone"
+  check 'zsh -ic "alias amend" 2>/dev/null | grep -q force-with-lease' "install depends on the clone"
+  teardown
+}
+
+test_refuses_unsafe_dirs() {
+  setup
+  run --dir "$HOME"
+  check 'grep -q "MBC_DIR cannot be" "$T/out"' "accepted HOME as MBC_DIR"
+  mkdir -p "$T/full" && touch "$T/full/x"
+  run --dir "$T/full"
+  check 'grep -q "not an mbconfigs directory" "$T/out"' "accepted a non-empty foreign dir"
+  run --modules "zsh bogus"
+  check 'grep -q "unknown module" "$T/out"' "accepted an unknown module"
+  teardown
+}
+
+test_unmatched_marker_is_not_touched() {
+  setup
+  printf '# >>> mbconfigs >>>\nalias keep=1\n' >> "$HOME/.zshrc"
+  cp "$HOME/.zshrc" "$T/broken"
+  run --modules zsh
+  check 'cmp -s "$HOME/.zshrc" "$T/broken"' "changed a file with an unmatched marker"
+  check 'grep -q "unmatched" "$T/out"' "no warning for unmatched marker"
+  teardown
+}
+
+test_app_config_not_overwritten() {
+  setup
+  mkdir -p "$XDG_CONFIG_HOME/zed"
+  printf '{}\n' > "$XDG_CONFIG_HOME/zed/settings.json"
+  run --modules zed
+  check '[ "$(cat "$XDG_CONFIG_HOME/zed/settings.json")" = "{}" ]' "app config overwritten without --force"
+  run --modules zed --force
+  check 'cmp -s "$XDG_CONFIG_HOME/zed/settings.json" "$REPO_DIR/apps/zed/settings.json"' "--force did not replace app config"
+  teardown
+}
+
+for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
+  printf '%s\n' "$t"
+  before=$FAIL
+  $t
+  [ "$FAIL" = "$before" ] || sed 's/^/      | /' "$T/out" 2>/dev/null || true
+done
+printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
+[ "$FAIL" = 0 ]
