@@ -30,6 +30,21 @@ Default modules: `zsh git vim`. Opt-in modules: `ssh ssh-agent ghostty zed vscod
 
 `install.sh` saves the settings it used to `~/.config/mbconfigs/install.conf` and uses them on the next run. See `install.conf.example` for all settings, including the dotfile and app config paths.
 
+## zsh plugins
+
+The zsh module loads [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions) and [zsh-syntax-highlighting](https://github.com/zsh-users/zsh-syntax-highlighting) if they are installed. Install them with your package manager. `install.sh` tells you which ones are missing and gives the command.
+
+| System | Command |
+|---|---|
+| macOS (Homebrew) | `brew install zsh-autosuggestions zsh-syntax-highlighting` |
+| Fedora | `sudo dnf install zsh-autosuggestions zsh-syntax-highlighting` |
+| Debian, Ubuntu | `sudo apt install zsh-autosuggestions zsh-syntax-highlighting` |
+| Arch | `sudo pacman -S zsh-autosuggestions zsh-syntax-highlighting` |
+
+- Do not add `source` lines for the plugins to `~/.zshrc`. The zsh module finds them in the Homebrew prefix or in `/usr/share`.
+- If `~/.zshrc` already loads a plugin, the module does not load it again.
+- The module loads zsh-syntax-highlighting last, as its docs require. Keep the mbconfigs block at the bottom of `~/.zshrc`.
+
 ## Layout
 
 | Directory | Contents | Loaded from |

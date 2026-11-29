@@ -372,6 +372,26 @@ else
   remove_block ssh "$SSH_CONFIG"
 fi
 
+# ---zsh plugins---
+# A package manager installs the plugins. Tell the user how, if any are missing.
+if in_list zsh "$ACTIVE" && command -v zsh >/dev/null; then
+  missing=$(MBC_PLUGINS_CHECK=1 zsh -f -c 'source "$1"' zsh "$REPO_DIR/zsh/plugins.zsh" | tr '\n' ' ')
+  missing=${missing% }
+  if [ -n "$missing" ]; then
+    if command -v brew >/dev/null; then cmd="brew install $missing"
+    elif command -v dnf >/dev/null; then cmd="sudo dnf install $missing"
+    elif command -v apt >/dev/null; then cmd="sudo apt install $missing"
+    elif command -v pacman >/dev/null; then cmd="sudo pacman -S $missing"
+    else cmd=""
+    fi
+    printf 'Optional zsh plugins not installed: %s\n' "$missing"
+    if [ -n "$cmd" ]; then info "Install them with: $cmd"
+    else info "Install them with your package manager. See README.md."
+    fi
+    info "New shells load them after install. You do not need to run install.sh again."
+  fi
+fi
+
 # ---App configs---
 # Copy each app config only if the target is missing. Apps write to their own
 # settings files, so a copy is safer than a symlink into MBC_DIR.

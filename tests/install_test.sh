@@ -207,6 +207,58 @@ test_app_config_not_overwritten() {
   teardown
 }
 
+fake_plugins() {
+  local p="$T/brew/share"
+  mkdir -p "$p/zsh-autosuggestions" "$p/zsh-syntax-highlighting"
+  printf '_zsh_autosuggest_start() { :; }\ntypeset FAKE_AS_VAR=1\nMBC_ORDER+=(as)\n' > "$p/zsh-autosuggestions/zsh-autosuggestions.zsh"
+  printf 'ZSH_HIGHLIGHT_VERSION=fake\nMBC_ORDER+=(hl)\n' > "$p/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+}
+
+test_plugins_load_in_order_and_stay_global() {
+  setup
+  command -v zsh >/dev/null || { teardown; return; }
+  fake_plugins
+  run --modules zsh --set GREETING=0
+  check '[ "$(MBC_PLUGIN_SEARCH="$T/brew" zsh -ic "print -r -- \${MBC_ORDER[*]} \$FAKE_AS_VAR" 2>/dev/null | tail -1)" = "as hl 1" ]' "plugins not loaded in order, or plugin variables not global"
+  check '[ "$(HOMEBREW_PREFIX="$T/brew" MBC_PLUGIN_SEARCH="$T/brew" zsh -ic "print -r -- \${MBC_ORDER[*]}" 2>/dev/null | tail -1)" = "as hl" ]' "HOMEBREW_PREFIX not used"
+  teardown
+}
+
+test_plugins_not_loaded_twice() {
+  setup
+  command -v zsh >/dev/null || { teardown; return; }
+  fake_plugins
+  printf 'source "%s"\n' "$T/brew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" >> "$HOME/.zshrc"
+  run --modules zsh --set GREETING=0
+  check '[ "$(MBC_PLUGIN_SEARCH="$T/brew" zsh -ic "print -r -- \${MBC_ORDER[*]}" 2>/dev/null | tail -1)" = "hl as" ]' "a plugin loaded twice"
+  teardown
+}
+
+test_missing_plugins_are_reported() {
+  setup
+  command -v zsh >/dev/null || { teardown; return; }
+  mkdir -p "$T/empty"
+  MBC_PLUGIN_SEARCH="$T/empty" run --modules zsh --set GREETING=0
+  check 'grep -q "not installed: zsh-autosuggestions zsh-syntax-highlighting" "$T/out"' "missing plugins not reported"
+  check 'grep -q "Install them with" "$T/out"' "no install command shown"
+  check '[ -z "$(MBC_PLUGIN_SEARCH="$T/empty" zsh -ic true 2>&1 >/dev/null)" ]' "shell printed errors with plugins missing"
+  fake_plugins
+  MBC_PLUGIN_SEARCH="$T/brew" run
+  check '! grep -q "not installed" "$T/out"' "installed plugins reported as missing"
+  teardown
+}
+
+test_real_plugins_load() {
+  setup
+  command -v zsh >/dev/null || { teardown; return; }
+  MBC_PLUGIN_CHECK_OUT=$(MBC_PLUGINS_CHECK=1 zsh -f -c "source $REPO_DIR/zsh/plugins.zsh")
+  [ -z "$MBC_PLUGIN_CHECK_OUT" ] || { teardown; return; }
+  run --modules zsh --set GREETING=0
+  check '[ "$(zsh -ic "print \${+functions[_zsh_autosuggest_start]} \${ZSH_HIGHLIGHT_VERSION:+set}" 2>/dev/null | tail -1)" = "1 set" ]' "installed plugins did not load"
+  check '[ -z "$(zsh -ic true 2>&1 >/dev/null)" ]' "shell printed errors with real plugins"
+  teardown
+}
+
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
   printf '%s\n' "$t"
   before=$FAIL

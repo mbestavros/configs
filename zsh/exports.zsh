@@ -9,3 +9,8 @@ done
 unset dir
 
 export MCP_UI_VIEWER=none
+
+# Android SDK from the Homebrew android-commandlinetools cask
+if [[ -z ${ANDROID_HOME:-} && -d ${HOMEBREW_PREFIX:-/opt/homebrew}/share/android-commandlinetools ]]; then
+  export ANDROID_HOME=${HOMEBREW_PREFIX:-/opt/homebrew}/share/android-commandlinetools
+fi
