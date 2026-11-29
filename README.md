@@ -1,6 +1,50 @@
 # configs
 ⚙ The configuration files I use in all my everyday tools: terminal, text editor, etc. These will evolve alongside my current tool set.
 
-Some ready-to-use generic dotfiles are provided in the root directory; see `/home` for more verbose, customized versions.
+## Install
 
-Have a look inside individual directories to read more about specific configs.
+```sh
+git clone https://github.com/mbestavros/configs.git
+cd configs
+./install.sh --dry-run   # show the changes
+./install.sh
+```
+
+`install.sh` copies the config fragments to `~/.config/mbconfigs` and adds a marked block to each dotfile that loads them. It does not replace your dotfiles. Your own settings stay in your files and override the shared ones.
+
+- Your dotfiles point at `~/.config/mbconfigs`, not at the clone. You can move or delete the clone after install.
+- To update, pull the repo and run `./install.sh` again. It replaces each block in place.
+- Before it changes a file, it saves a backup in `~/.config/mbconfigs/backups/`. It checks each file after the change and restores the backup if the check fails.
+- If a dotfile already has a conflicting setting, it skips that module and tells you why. Use `--force` to install it anyway.
+- To remove the blocks, run `./install.sh --uninstall`.
+
+## Choose what to install
+
+Default modules: `zsh git vim`. Opt-in modules: `ssh ssh-agent ghostty zed vscode`.
+
+```sh
+./install.sh --modules "zsh git vim ssh ssh-agent"
+./install.sh --set SSH_KEY=~/.ssh/id_work --set GREETING=0
+./install.sh --config ~/my-install.conf
+```
+
+`install.sh` saves the settings it used to `~/.config/mbconfigs/install.conf` and uses them on the next run. See `install.conf.example` for all settings, including the dotfile and app config paths.
+
+## Layout
+
+| Directory | Contents | Loaded from |
+|---|---|---|
+| `zsh/` | Aliases, PATH, OS-specific settings, greeting, shared ssh-agent | `~/.zshrc` (bottom) |
+| `git/` | Shared settings and SSH push for GitHub | `~/.gitconfig` (top) |
+| `vim/` | Editor settings | `~/.vimrc` (top) |
+| `ssh/` | github.com settings (see `ssh/README.md`) | `~/.ssh/config` (top) |
+| `apps/` | App configs. `ghostty`, `zed`, and `vscode` install with the installer. The rest install by hand. | See each directory |
+| `themes/` | Terminal color schemes | By hand |
+
+Put settings for one machine in `~/.zshrc.local`. See `zsh/zshrc.local.example`.
+
+## Tests
+
+```sh
+tests/install_test.sh
+```
