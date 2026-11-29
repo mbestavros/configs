@@ -23,3 +23,8 @@ set autoindent              " Copy indent from current line when starting a new 
 " --- System ---
 set noswapfile              " Don't create swap files
 set undofile                " Save undo history across sessions
+" Keep undo files in one directory, not next to each edited file
+if !isdirectory(expand('~/.vim/undo'))
+  call mkdir(expand('~/.vim/undo'), 'p', 0700)
+endif
+set undodir=~/.vim/undo//

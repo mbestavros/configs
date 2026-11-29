@@ -1,0 +1,17 @@
+# Example ~/.zshrc.local: settings for one machine only.
+# mbconfigs loads ~/.zshrc.local last if it exists. Copy the lines you need.
+
+# Start shizuku. The path changes when the app updates.
+# Find it with: adb shell pm path moe.shizuku.privileged.api
+# alias shizuku="adb shell /data/app/~~s75XuJKoqxhiIJlul23grw==/moe.shizuku.privileged.api-66TGobX1FuI_UdXuPAk3-A==/lib/arm64/libshizuku.so"
+
+# WSL
+# function cmd() { /mnt/c/Windows/System32/cmd.exe /C "$@"; }
+# function chrome() { /mnt/c/Program\ Files\ \(x86\)/Google/Chrome/Application/chrome.exe /C "$@"; }
+
+# Shortcut to log on to SSH; change username and address!
+# alias csa="ssh email@address.com"
+
+# asdf
+# . "$HOME/.asdf/asdf.sh"
+# . ~/.asdf/plugins/golang/set-env.zsh

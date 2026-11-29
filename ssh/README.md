@@ -1,6 +1,6 @@
-# SSH agent for headless Macs
+# SSH for GitHub
 
-Use this setup on a Mac that you log in to over SSH.
+`config.in` sets the key and agent options for github.com. The `ssh-agent` zsh module (`zsh/ssh-agent.zsh`) shares one agent across all shells. Use both on a Mac that you log in to over SSH.
 
 ## The problem
 - An SSH login does not get the macOS agent or an unlocked keychain. `ssh-add --apple-use-keychain` and `security unlock-keychain` do not help.
@@ -8,23 +8,27 @@ Use this setup on a Mac that you log in to over SSH.
 - A background tool (an editor, an AI agent, a cron job) cannot show a passphrase prompt. If the key is not loaded, `git push` fails with `Permission denied (publickey)`.
 
 ## The fix
-- `ssh-agent.zsh` starts one agent at `~/.ssh/agent.sock`. All shells use it.
+- The `ssh-agent` module starts one agent at `SSH_AGENT_SOCK` (default `~/.ssh/agent.sock`). All shells use it.
 - `AddKeysToAgent yes` keeps the key in that agent after the first use.
 - You type the passphrase once after each reboot. Interactive shells show a reminder until you do.
 
 ## Install
-1. Append `ssh-agent.zsh` to `~/.zshrc`. Remove any older `ssh-agent` lines first.
-2. Add `ssh-config` to `~/.ssh/config`. Change `Host` and `IdentityFile` if you use a different host or key.
-3. Stop the old agents and start a new shell:
+1. Remove any older `ssh-agent` lines from `~/.zshrc`.
+2. Remove any `Host github.com` block from `~/.ssh/config`.
+3. Install the modules. Set `SSH_KEY` if you use a different key:
+   ```
+   ./install.sh --modules "zsh git vim ssh ssh-agent" --set SSH_KEY=~/.ssh/id_ed25519
+   ```
+4. Stop the old agents and start a new shell:
    ```
    pkill -x ssh-agent
    exec zsh
    ```
-4. Load the key:
+5. Load the key:
    ```
    ssh-add ~/.ssh/id_ed25519
    ```
-5. Test:
+6. Test:
    ```
    ssh-add -l
    ssh -T git@github.com
@@ -39,4 +43,4 @@ Do one of these before a background tool needs git:
 ## Notes
 - Do not remove the passphrase from the key to avoid the prompt. Anyone who copies an unencrypted key file gets your GitHub access.
 - Terminals that were open before the change still use their old agent. Start a new shell.
-- If you change the key path, also change it in the reminder in `ssh-agent.zsh`.
+- On a Mac that you use at the keyboard, the module replaces the system agent and its Keychain integration. Set `SSH_AGENT_ONLY_REMOTE=1` to use the shared agent only in SSH sessions.

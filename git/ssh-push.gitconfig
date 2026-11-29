@@ -1,0 +1,4 @@
+# Push to GitHub over SSH. Fetch and clone still use HTTPS, so tools
+# that clone public repos work on machines without an SSH key.
+[url "git@github.com:"]
+	pushInsteadOf = https://github.com/

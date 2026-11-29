@@ -1,0 +1,4 @@
+# Shared git settings. install.sh includes this file at the top of
+# ~/.gitconfig, so settings in ~/.gitconfig override these.
+[core]
+	editor = vim
