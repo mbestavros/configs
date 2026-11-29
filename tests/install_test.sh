@@ -40,7 +40,12 @@ test_dry_run_changes_nothing() {
   run --dry-run --modules "zsh git vim ssh"
   check '[ ! -e "$HOME/.config/mbconfigs" ]' "dry run created MBC_DIR"
   check 'cmp -s "$HOME/.zshrc" "$T/orig/.zshrc"' "dry run changed .zshrc"
-  check 'grep -q "would change" "$T/out"' "dry run did not show a diff"
+  check 'grep -q "~/.zshrc  *add the block at the bottom" "$T/out"' "dry run did not list the planned change"
+  check '! grep -q "^      +" "$T/out"' "dry run showed a diff without --diff"
+  check 'grep -q "nothing will change" "$T/out"' "dry run title missing"
+  run --dry-run --diff --modules zsh
+  check 'grep -q "^      +.*init.zsh" "$T/out"' "--diff did not show the lines"
+  check '! grep -qE "^ *(---|[+][+][+]) " "$T/out"' "output shows raw diff headers"
   teardown
 }
 
@@ -108,6 +113,7 @@ test_ssh_agent_conflict_is_skipped() {
   printf 'eval "$(ssh-agent -s)"\n' >> "$HOME/.zshrc"
   run --modules "zsh ssh-agent"
   check 'grep -q "already sets up ssh-agent" "$T/out"' "no conflict warning"
+  check 'grep -q "Skipped  *ssh-agent" "$T/out"' "skipped module not listed"
   check '! grep -q ssh-agent "$HOME/.config/mbconfigs/settings.zsh"' "ssh-agent installed despite conflict"
   run --modules "zsh ssh-agent" --force
   check 'grep -q ssh-agent "$HOME/.config/mbconfigs/settings.zsh"' "--force did not install ssh-agent"
@@ -193,6 +199,9 @@ test_unmatched_marker_is_not_touched() {
   run --modules zsh
   check 'cmp -s "$HOME/.zshrc" "$T/broken"' "changed a file with an unmatched marker"
   check 'grep -q "unmatched" "$T/out"' "no warning for unmatched marker"
+  run --modules "zsh vim"
+  check 'grep -q "~/.vimrc  *added the block" "$T/out"' "a broken .zshrc stopped the other modules"
+  check 'grep -q "^Done" "$T/out"' "install stopped before the end"
   teardown
 }
 
@@ -239,12 +248,12 @@ test_missing_plugins_are_reported() {
   command -v zsh >/dev/null || { teardown; return; }
   mkdir -p "$T/empty"
   MBC_PLUGIN_SEARCH="$T/empty" run --modules zsh --set GREETING=0
-  check 'grep -q "not installed: zsh-autosuggestions zsh-syntax-highlighting" "$T/out"' "missing plugins not reported"
-  check 'grep -q "Install them with" "$T/out"' "no install command shown"
+  check 'grep -q "Missing  *zsh-autosuggestions zsh-syntax-highlighting" "$T/out"' "missing plugins not reported"
+  check 'grep -q "Install with  *brew install\|Install with  *sudo" "$T/out"' "no install command shown"
   check '[ -z "$(MBC_PLUGIN_SEARCH="$T/empty" zsh -ic true 2>&1 >/dev/null)" ]' "shell printed errors with plugins missing"
   fake_plugins
   MBC_PLUGIN_SEARCH="$T/brew" run
-  check '! grep -q "not installed" "$T/out"' "installed plugins reported as missing"
+  check '! grep -q "Missing" "$T/out"' "installed plugins reported as missing"
   teardown
 }
 

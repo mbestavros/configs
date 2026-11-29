@@ -22,6 +22,7 @@ copy and replaces the blocks in place. The clone can move after install.
 
 Options:
   -n, --dry-run        Show the changes. Change nothing.
+      --diff           Also show the exact lines that change in each file.
   -f, --force          Install modules even if they conflict with existing
                        settings. Replace app configs that differ (with backup).
   -c, --config FILE    Read settings from FILE. Default: MBC_DIR/install.conf
@@ -37,10 +38,30 @@ See install.conf.example for all settings.
 EOF
 }
 
-info() { printf '  %s\n' "$*"; }
-warn() { printf '  WARNING: %s\n' "$*" >&2; WARNINGS=$((WARNINGS + 1)); }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
-WARNINGS=0
+
+# ---Output---
+# Each section prints its heading only when it has a row.
+# Warnings are collected and printed together at the end.
+WARNINGS=0 WARN_TEXT="" PENDING_SECTION="" BACKED_UP=0
+
+short() {
+  case $1 in
+    "$HOME") printf '~' ;;
+    "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+section() { PENDING_SECTION=$1; }
+flush_section() {
+  [ -n "$PENDING_SECTION" ] || return 0
+  printf '\n%s\n' "$PENDING_SECTION"
+  PENDING_SECTION=""
+}
+# row LABEL TEXT: LABEL is a path or a short word.
+row() { flush_section; printf '  %-14s  %s\n' "$(short "$1")" "$2"; }
+note() { flush_section; printf '  %s\n' "$*"; }
+warn() { WARN_TEXT="${WARN_TEXT}  ! $*"$'\n'; WARNINGS=$((WARNINGS + 1)); }
 
 # ---Defaults---
 XDG=${XDG_CONFIG_HOME:-$HOME/.config}
@@ -63,11 +84,12 @@ case $(uname -s) in
 esac
 
 # ---Arguments---
-DRY_RUN=0 FORCE=0 UNINSTALL=0 CONFIG_FILE=""
+DRY_RUN=0 DIFF=0 FORCE=0 UNINSTALL=0 CONFIG_FILE=""
 OVERRIDES=()
 while [ $# -gt 0 ]; do
   case $1 in
     -n|--dry-run) DRY_RUN=1 ;;
+    --diff) DIFF=1 ;;
     -f|--force) FORCE=1 ;;
     -u|--uninstall) UNINSTALL=1 ;;
     -c|--config) [ $# -ge 2 ] || die "$1 needs a value"; CONFIG_FILE=$2; shift ;;
@@ -175,26 +197,35 @@ validate() {
   esac
 }
 
-# write_file KIND FILE NEWCONTENT_FILE MODE
-# Write new content to FILE: show a diff on dry run, back up, validate, and
-# roll back if FILE was valid before and is not valid after.
+# show_diff FILE NEW: print the change from FILE to NEW, if --diff is set.
+show_diff() {
+  [ "$DIFF" = 1 ] || return 0
+  local old=$1
+  [ -f "$old" ] || old=/dev/null
+  diff -u -L "now" -L "after" "$old" "$2" | sed '1,2d; s/^/      /' || true
+}
+
+# write_file KIND FILE NEWCONTENT_FILE MODE PLAN DONE
+# Write new content to FILE: back up, validate, and roll back if FILE was
+# valid before and is not valid after. PLAN and DONE describe the change
+# for dry runs and real runs.
 write_file() {
-  local kind=$1 file=$2 new=$3 mode=$4 before_ok=1 saved=""
+  local kind=$1 file=$2 new=$3 mode=$4 plan=$5 done_msg=$6 before_ok=1 saved="" extra="" changes
   if [ -f "$file" ] && cmp -s "$file" "$new"; then
-    info "$file: unchanged"
+    row "$file" "no change"
     return 0
   fi
+  [ -L "$file" ] && extra=" (through the symlink to $(short "$(readlink "$file")"))"
+  changes=$(show_diff "$file" "$new")
   if [ "$DRY_RUN" = 1 ]; then
-    info "$file: would change:"
-    if [ -f "$file" ]; then diff -u "$file" "$new" | sed 's/^/    /' || true
-    else diff -u /dev/null "$new" | sed 's/^/    /' || true
-    fi
+    row "$file" "$plan$extra"
+    [ -z "$changes" ] || printf '%s\n' "$changes"
     return 0
   fi
   if [ -f "$file" ]; then
     validate "$kind" "$file" || before_ok=0
     saved=$(backup "$file")
-    [ -L "$file" ] && info "$file is a symlink; writing to $(readlink "$file")"
+    BACKED_UP=1
     cat "$new" > "$file"
   else
     mkdir -p "$(dirname "$file")"
@@ -204,18 +235,32 @@ write_file() {
   if ! validate "$kind" "$file"; then
     if [ "$before_ok" = 1 ]; then
       if [ -n "$saved" ]; then cat "$saved" > "$file"; else rm -f "$file"; fi
-      warn "$file failed the $kind check after the change. Restored it."
+      row "$file" "not changed: the $kind check failed"
+      warn "$(short "$file") failed the $kind check after the change. Restored the original file."
       return 1
     fi
-    warn "$file failed the $kind check before and after the change."
+    warn "$(short "$file") failed the $kind check before and after the change."
   fi
-  if [ -n "$saved" ]; then info "$file: updated (backup: $saved)"; else info "$file: created"; fi
+  row "$file" "$done_msg$extra"
+  [ -z "$changes" ] || printf '%s\n' "$changes"
+}
+
+markers_warning() {
+  row "$1" "skipped: see warnings"
+  warn "$(short "$1") has unmatched or repeated mbconfigs markers. Fix them by hand, then run again."
 }
 
 # set_block KIND FILE top|bottom COMMENT MODE BODY
 set_block() {
-  local kind=$1 file=$2 pos=$3 c=$4 mode=$5 body=$6 tmp
-  markers_ok "$file" || { warn "$file has unmatched or repeated mbconfigs markers. Fix it by hand. Skipped."; return 1; }
+  local kind=$1 file=$2 pos=$3 c=$4 mode=$5 body=$6 tmp plan done_msg
+  markers_ok "$file" || { markers_warning "$file"; return 0; }
+  if [ ! -f "$file" ]; then
+    plan="create the file with the block"; done_msg="created the file with the block"
+  elif grep -qF -- "$BEGIN_MARK" "$file"; then
+    plan="update the block"; done_msg="updated the block"
+  else
+    plan="add the block at the $pos"; done_msg="added the block at the $pos"
+  fi
   tmp=$(mktemp)
   {
     [ "$pos" = bottom ] && strip_block "$file"
@@ -224,19 +269,27 @@ set_block() {
     printf '%s %s\n' "$c" "$END_MARK"
     [ "$pos" = top ] && strip_block "$file"
   } > "$tmp"
-  write_file "$kind" "$file" "$tmp" "$mode" || true
+  write_file "$kind" "$file" "$tmp" "$mode" "$plan" "$done_msg" || true
   rm -f "$tmp"
 }
 
+# remove_block KIND FILE [report]: with "report", also list files with no block.
 remove_block() {
-  local kind=$1 file=$2 tmp
-  [ -f "$file" ] || return 0
-  grep -qF -- "$BEGIN_MARK" "$file" || return 0
-  markers_ok "$file" || { warn "$file has unmatched or repeated mbconfigs markers. Fix it by hand. Skipped."; return 1; }
+  local kind=$1 file=$2 report=${3:-} tmp
+  if [ ! -f "$file" ] || ! grep -qF -- "$BEGIN_MARK" "$file"; then
+    [ -z "$report" ] || row "$file" "no block"
+    return 0
+  fi
+  markers_ok "$file" || { markers_warning "$file"; return 0; }
   tmp=$(mktemp)
   strip_block "$file" > "$tmp"
-  write_file "$kind" "$file" "$tmp" 600 || true
+  write_file "$kind" "$file" "$tmp" 600 "remove the block" "removed the block" || true
   rm -f "$tmp"
+}
+
+print_warnings() {
+  [ "$WARNINGS" -gt 0 ] || return 0
+  printf '\nWarnings\n%s' "$WARN_TEXT"
 }
 
 # Print FILE without the mbconfigs block, to a temp file for grep.
@@ -247,43 +300,59 @@ existing() {
   printf '%s' "$tmp"
 }
 
+title() {
+  if [ "$DRY_RUN" = 1 ]; then printf 'mbconfigs %s (dry run: nothing will change)\n' "$1"
+  else printf 'mbconfigs %s\n' "$1"
+  fi
+}
+
 # ---Uninstall---
 if [ "$UNINSTALL" = 1 ]; then
-  printf 'Removing mbconfigs blocks\n'
-  remove_block zsh "$ZSHRC"
-  remove_block git "$GITCONFIG"
-  remove_block vim "$VIMRC"
-  remove_block ssh "$SSH_CONFIG"
-  printf '\nDone. App configs were not changed. To delete the installed files, remove %s\n' "$MBC_DIR"
+  title uninstall
+  section "Dotfiles"
+  remove_block zsh "$ZSHRC" report
+  remove_block git "$GITCONFIG" report
+  remove_block vim "$VIMRC" report
+  remove_block ssh "$SSH_CONFIG" report
+  print_warnings
+  printf '\nApp configs were not changed.\n'
+  if [ "$DRY_RUN" = 1 ]; then
+    printf 'To apply, run the same command without --dry-run.\n'
+  else
+    [ "$BACKED_UP" = 0 ] || printf 'Backups: %s/\n' "$(short "$MBC_DIR/backups/$STAMP")"
+    printf 'Done. To delete the installed files, remove %s\n' "$(short "$MBC_DIR")"
+  fi
   exit 0
 fi
 
 # ---Conflict checks---
-printf 'Checking existing dotfiles\n'
-ACTIVE=$MODULES
-drop() { ACTIVE=$(printf '%s\n' $ACTIVE | { grep -vx -- "$1" || true; } | tr '\n' ' '); }
+ACTIVE=$MODULES SKIPPED=""
+drop() {
+  ACTIVE=$(printf '%s\n' $ACTIVE | { grep -vx -- "$1" || true; } | tr '\n' ' ')
+  SKIPPED="${SKIPPED:+$SKIPPED }$1"
+}
 
 tmp=$(existing "$ZSHRC")
 if in_list ssh-agent "$ACTIVE"; then
   if ! in_list zsh "$ACTIVE"; then
-    warn "ssh-agent needs the zsh module. Skipped ssh-agent."; drop ssh-agent
+    warn "Skipped ssh-agent: it needs the zsh module."; drop ssh-agent
   elif grep -qE 'ssh-agent|SSH_AUTH_SOCK' "$tmp"; then
     if [ "$FORCE" = 1 ]; then
-      warn "$ZSHRC already sets up ssh-agent. Installing ssh-agent anyway (--force)."
+      warn "$(short "$ZSHRC") already sets up ssh-agent. Installed ssh-agent anyway (--force)."
     else
-      warn "$ZSHRC already sets up ssh-agent. Remove those lines, then run again. Skipped ssh-agent."
+      warn "Skipped ssh-agent: $(short "$ZSHRC") already sets up ssh-agent. Remove those lines, then run again."
       drop ssh-agent
     fi
   fi
 fi
 if in_list zsh "$ACTIVE" && [ "$GREETING" = 1 ] && grep -qi 'welcome to' "$tmp"; then
-  warn "$ZSHRC already prints a greeting. Set GREETING=0 to show only one."
+  warn "$(short "$ZSHRC") already prints a greeting. Set GREETING=0 to show only one."
 fi
 rm -f "$tmp"
 
 tmp=$(existing "$GITCONFIG")
 if in_list git "$ACTIVE" && [ "$GIT_SSH_PUSH" = 1 ] && grep -qiE 'insteadof *= *https://github\.com/?' "$tmp"; then
-  warn "$GITCONFIG already rewrites GitHub URLs with insteadOf. It sends clones over SSH too. Consider removing it."
+  warn "$(short "$GITCONFIG") already rewrites GitHub URLs with insteadOf. It sends clones over SSH too. Consider removing it."
 fi
 rm -f "$tmp"
 
@@ -291,23 +360,26 @@ tmp=$(existing "$SSH_CONFIG")
 if in_list ssh "$ACTIVE"; then
   if grep -qiE '^[[:space:]]*Host[[:space:]].*github\.com' "$tmp"; then
     if [ "$FORCE" = 1 ]; then
-      warn "$SSH_CONFIG already has a github.com block. The mbconfigs values come first and win (--force)."
+      warn "$(short "$SSH_CONFIG") already has a github.com block. The mbconfigs values come first and win (--force)."
     else
-      warn "$SSH_CONFIG already has a github.com block. Remove it, then run again. Skipped ssh."
+      warn "Skipped ssh: $(short "$SSH_CONFIG") already has a github.com block. Remove it, then run again."
       drop ssh
     fi
   fi
   if in_list ssh "$ACTIVE" && [ ! -f "$SSH_KEY" ]; then
-    warn "SSH key $SSH_KEY does not exist. Set SSH_KEY to your key."
+    warn "SSH key $(short "$SSH_KEY") does not exist. Set SSH_KEY to your key."
   fi
 fi
 rm -f "$tmp"
 
+title install
+printf '\n'
+row "Install to" "$(short "$MBC_DIR")"
+row "Modules" "${ACTIVE:-none}"
+[ -z "$SKIPPED" ] || row "Skipped" "$SKIPPED (see warnings)"
+
 # ---Copy files to MBC_DIR---
-printf 'Installing to %s\n' "$MBC_DIR"
-if [ "$DRY_RUN" = 1 ]; then
-  info "would copy zsh, git, vim, and ssh files and write settings.zsh and install.conf"
-else
+if [ "$DRY_RUN" != 1 ]; then
   mkdir -p "$MBC_DIR"
   touch "$MBC_DIR/.mbconfigs"
   for d in zsh git vim ssh; do
@@ -347,7 +419,7 @@ else
 fi
 
 # ---Dotfile blocks---
-printf 'Updating dotfiles\n'
+section "Dotfiles"
 if in_list zsh "$ACTIVE"; then
   set_block zsh "$ZSHRC" bottom '#' 644 "[ -r \"$MBC_DIR/zsh/init.zsh\" ] && source \"$MBC_DIR/zsh/init.zsh\""
 else
@@ -377,18 +449,19 @@ fi
 if in_list zsh "$ACTIVE" && command -v zsh >/dev/null; then
   missing=$(MBC_PLUGINS_CHECK=1 zsh -f -c 'source "$1"' zsh "$REPO_DIR/zsh/plugins.zsh" | tr '\n' ' ')
   missing=${missing% }
-  if [ -n "$missing" ]; then
+  section "zsh plugins (optional)"
+  if [ -z "$missing" ]; then
+    row "Installed" "zsh-autosuggestions zsh-syntax-highlighting"
+  else
     if command -v brew >/dev/null; then cmd="brew install $missing"
     elif command -v dnf >/dev/null; then cmd="sudo dnf install $missing"
     elif command -v apt >/dev/null; then cmd="sudo apt install $missing"
     elif command -v pacman >/dev/null; then cmd="sudo pacman -S $missing"
-    else cmd=""
+    else cmd="see README.md"
     fi
-    printf 'Optional zsh plugins not installed: %s\n' "$missing"
-    if [ -n "$cmd" ]; then info "Install them with: $cmd"
-    else info "Install them with your package manager. See README.md."
-    fi
-    info "New shells load them after install. You do not need to run install.sh again."
+    row "Missing" "$missing"
+    row "Install with" "$cmd"
+    note "New shells load them after you install them. You do not need to run install.sh again."
   fi
 fi
 
@@ -398,29 +471,31 @@ fi
 install_app() {
   local name=$1 src=$2 target=$3
   if [ -f "$target" ] && cmp -s "$src" "$target"; then
-    info "$target: unchanged"
+    row "$target" "no change"
   elif [ ! -e "$target" ]; then
-    if [ "$DRY_RUN" = 1 ]; then info "$target: would copy from $name"
-    else mkdir -p "$(dirname "$target")"; cp "$src" "$target"; info "$target: created"
+    if [ "$DRY_RUN" = 1 ]; then row "$target" "copy the $name config"
+    else mkdir -p "$(dirname "$target")"; cp "$src" "$target"; row "$target" "copied the $name config"
     fi
   elif [ "$FORCE" = 1 ]; then
     if [ "$DRY_RUN" = 1 ]; then
-      info "$target: would replace:"; diff -u "$target" "$src" | sed 's/^/    /' || true
+      row "$target" "replace with the $name config (--force)"
     else
-      info "$target: replaced (backup: $(backup "$target"))"; cp "$src" "$target"
+      backup "$target" >/dev/null; BACKED_UP=1
+      cp "$src" "$target"; row "$target" "replaced with the $name config (--force)"
     fi
+    show_diff "$target" "$src"
   else
-    warn "$target differs from the $name config in the repo. Skipped. Use --force to replace it."
+    row "$target" "skipped: see warnings"
+    warn "$(short "$target") differs from the $name config in the repo. Use --force to replace it."
   fi
 }
 
-if in_list ghostty "$ACTIVE" || in_list zed "$ACTIVE" || in_list vscode "$ACTIVE"; then
-  printf 'Updating app configs\n'
-fi
+section "App configs"
 if in_list ghostty "$ACTIVE"; then
   legacy="$(dirname "$GHOSTTY_CONFIG")/config"
   if [ "$FORCE" != 1 ] && [ ! -e "$GHOSTTY_CONFIG" ] && [ -e "$legacy" ]; then
-    warn "Ghostty already has a config at $legacy. Set GHOSTTY_CONFIG to it, or use --force. Skipped ghostty."
+    row "$legacy" "skipped: see warnings"
+    warn "Ghostty already has a config at $(short "$legacy"). Set GHOSTTY_CONFIG to it, or use --force."
   else
     install_app ghostty "$REPO_DIR/apps/ghostty/config.ghostty" "$GHOSTTY_CONFIG"
   fi
@@ -428,7 +503,16 @@ fi
 in_list zed "$ACTIVE" && install_app zed "$REPO_DIR/apps/zed/settings.json" "$ZED_SETTINGS"
 in_list vscode "$ACTIVE" && install_app vscode "$REPO_DIR/apps/vscode/settings.json" "$VSCODE_SETTINGS"
 
-printf '\nDone. Modules: %s\n' "${ACTIVE:-none}"
-[ "$DRY_RUN" = 1 ] && printf 'Dry run: nothing was changed.\n'
-[ "$WARNINGS" -gt 0 ] && printf '%s warning(s). See above.\n' "$WARNINGS"
+print_warnings
+printf '\n'
+if [ "$DRY_RUN" = 1 ]; then
+  printf 'Nothing was changed.'
+  [ "$DIFF" = 1 ] || printf ' To see the exact lines, add --diff.'
+  printf '\nTo apply, run the same command without --dry-run.\n'
+else
+  [ "$BACKED_UP" = 0 ] || printf 'Backups: %s/\n' "$(short "$MBC_DIR/backups/$STAMP")"
+  if in_list zsh "$ACTIVE"; then printf 'Done. To load the changes, start a new shell: exec zsh\n'
+  else printf 'Done.\n'
+  fi
+fi
 exit 0

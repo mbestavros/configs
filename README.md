@@ -6,7 +6,7 @@
 ```sh
 git clone https://github.com/mbestavros/configs.git
 cd configs
-./install.sh --dry-run   # show the changes
+./install.sh --dry-run   # list the changes; add --diff to see the exact lines
 ./install.sh
 ```
 
