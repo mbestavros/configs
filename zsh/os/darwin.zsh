@@ -1,5 +1,8 @@
 # macOS settings.
 
+# Upgrade these casks with brew upgrade, though they update themselves.
+export HOMEBREW_UPGRADE_GREEDY_CASKS="firefox"
+
 # Update Homebrew packages and uv with all uv tools.
 function update() {
   if (( $+commands[brew] )); then
