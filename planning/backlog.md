@@ -14,7 +14,7 @@ waits for him.
 
 ## Ready
 
-1. [0002 step 4](proposals/0002-ci.md#plan): docs.
+None.
 
 ## Blocked
 

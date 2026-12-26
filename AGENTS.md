@@ -9,8 +9,15 @@ This repo holds shared configs for zsh, git, vim, tmux, ssh, and some apps. `ins
 | Run the tests | `tests/install_test.sh` |
 | Preview an install | `./install.sh --dry-run --diff` |
 | Check shell syntax | `bash -n install.sh` |
+| Lint the scripts | `shellcheck install.sh tests/install_test.sh` |
+| Test with macOS bash 3.2 | `MBC_TEST_BASH=/bin/bash tests/install_test.sh` |
 
 The tests use a temporary `HOME`. They do not change the real dotfiles.
+
+- A test prints `skip:` when a tool that it needs is missing. Use `need TOOL` in a new test that needs a tool.
+- If `shellcheck` is not installed, run it with `uvx --from shellcheck-py shellcheck`.
+- CI (`.github/workflows/test.yml`) runs the lint and the tests with `MBC_REQUIRE_ALL=1`. A new tool that the tests need must be installed in the workflow.
+- shellcheck must report no findings. Suppress a finding only when the code is correct, with a `# shellcheck disable=` line and a short reason.
 
 ## Safety
 

@@ -77,5 +77,10 @@ Put settings for one machine in `~/.zshrc.local`. See `zsh/zshrc.local.example`.
 ## Tests
 
 ```sh
-tests/install_test.sh
+tests/install_test.sh                       # skips a test when a tool is missing
+MBC_REQUIRE_ALL=1 tests/install_test.sh     # fails instead of skips
+MBC_TEST_BASH=/bin/bash tests/install_test.sh   # runs install.sh with macOS bash 3.2
+shellcheck install.sh tests/install_test.sh
 ```
+
+CI runs shellcheck and the tests on macOS and Ubuntu. It runs on each push and pull request, and each Monday. On macOS, it also runs the tests with `/bin/bash` 3.2. GitHub sends an email when a scheduled run fails. See `.github/workflows/test.yml`.
