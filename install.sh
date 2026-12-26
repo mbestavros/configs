@@ -45,6 +45,8 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 # Warnings are collected and printed together at the end.
 WARNINGS=0 WARN_TEXT="" PENDING_SECTION="" BACKED_UP=0
 
+# The ~ in the output is text for the user, not a path to expand.
+# shellcheck disable=SC2088
 short() {
   case $1 in
     "$HOME") printf '~' ;;
@@ -106,6 +108,8 @@ done
 
 in_list() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
 
+# The patterns match a literal ~ in a setting.
+# shellcheck disable=SC2088
 expand_tilde() {
   case $1 in
     "~") printf '%s' "$HOME" ;;
@@ -133,7 +137,7 @@ if [ -n "$CONFIG_FILE" ]; then
   # shellcheck disable=SC1090
   . "$CONFIG_FILE"
 elif [ -r "$MBC_DIR/install.conf" ]; then
-  # shellcheck disable=SC1090
+  # shellcheck disable=SC1090,SC1091
   . "$MBC_DIR/install.conf"
 fi
 apply_overrides
@@ -349,6 +353,7 @@ repo_skills() {
 }
 
 # unlink_skills DIR KEEP: remove links in DIR into MBC_DIR/skills, except KEEP.
+# shellcheck disable=SC2329 # Called through for_skill_dirs.
 unlink_skills() {
   local dir=$1 keep=$2 link
   [ -d "$dir" ] || return 0
@@ -363,6 +368,7 @@ unlink_skills() {
 }
 
 # link_skills DIR NAMES: link each skill in NAMES into DIR.
+# shellcheck disable=SC2329 # Called through for_skill_dirs.
 link_skills() {
   local dir=$1 name link src dest
   for name in $2; do
@@ -412,6 +418,7 @@ fi
 # ---Conflict checks---
 ACTIVE=$MODULES SKIPPED=""
 drop() {
+  # shellcheck disable=SC2086 # Split the module list into lines.
   ACTIVE=$(printf '%s\n' $ACTIVE | { grep -vx -- "$1" || true; } | tr '\n' ' ')
   SKIPPED="${SKIPPED:+$SKIPPED }$1"
 }

@@ -2,6 +2,10 @@
 # Tests for install.sh. Each test runs in a temporary HOME.
 # Run: tests/install_test.sh
 
+# check runs its first argument with eval, so the single quotes are on
+# purpose, and variables that only check uses are not unused.
+# shellcheck disable=SC2016,SC2034
+
 set -uo pipefail
 
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd -P)
@@ -122,7 +126,7 @@ test_ssh_agent_conflict_is_skipped() {
 
 test_ssh_agent_is_shared() {
   setup
-  command -v zsh >/dev/null && command -v ssh-agent >/dev/null || { teardown; return; }
+  { command -v zsh && command -v ssh-agent; } >/dev/null || { teardown; return; }
   sock="$T/agent.sock"
   run --modules "zsh ssh-agent" --set GREETING=0 --set SSH_AGENT_SOCK="$sock"
   check '[ "$(env -u SSH_AUTH_SOCK zsh -ic "print \$SSH_AUTH_SOCK" 2>/dev/null | tail -1)" = "$sock" ]' "shell does not use SSH_AGENT_SOCK"

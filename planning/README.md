@@ -23,7 +23,7 @@ Open proposals only.
 
 | ID | Title | Status |
 |---|---|---|
-| [0002](proposals/0002-ci.md) | Run tests in CI | proposed |
+| [0002](proposals/0002-ci.md) | Run tests in CI | in-progress |
 | [0003](proposals/0003-brewfile.md) | Install packages from a Brewfile | proposed |
 | [0004](proposals/0004-guided-setup.md) | Add a guided setup for new machines | proposed |
 
