@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Tests for install.sh. Each test runs in a temporary HOME.
 # Run: tests/install_test.sh
+#   MBC_REQUIRE_ALL=1   Fail, not skip, when a tool or plugin is missing.
+#   MBC_TEST_BASH=PATH  Run install.sh with this bash, e.g. /bin/bash.
 
 # check runs its first argument with eval, so the single quotes are on
 # purpose, and variables that only check uses are not unused.
@@ -10,11 +12,25 @@ set -uo pipefail
 
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd -P)
 INSTALL="$REPO_DIR/install.sh"
-PASS=0 FAIL=0
+PASS=0 FAIL=0 SKIP=0
 
 fail() { printf '    FAIL: %s\n' "$*"; FAIL=$((FAIL + 1)); }
 ok() { PASS=$((PASS + 1)); }
 check() { if eval "$1"; then ok; else fail "$2"; fi; }
+
+# skip REASON: report a skipped test. With MBC_REQUIRE_ALL=1, fail instead.
+skip() {
+  if [ "${MBC_REQUIRE_ALL:-0}" = 1 ]; then fail "$1 (MBC_REQUIRE_ALL=1)"
+  else printf '    skip: %s\n' "$1"; SKIP=$((SKIP + 1))
+  fi
+}
+# need TOOL...: return 1 and skip if a tool is missing.
+need() {
+  local t
+  for t in "$@"; do
+    command -v "$t" >/dev/null || { skip "$t is not installed"; return 1; }
+  done
+}
 
 setup() {
   T=$(mktemp -d)
@@ -35,7 +51,7 @@ setup() {
 
 teardown() { rm -rf "$T"; }
 
-run() { "$INSTALL" "$@" >"$T/out" 2>&1; }
+run() { ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$INSTALL" "$@" >"$T/out" 2>&1; }
 
 count_marks() { grep -c '>>> mbconfigs >>>' "$1"; }
 
@@ -103,7 +119,7 @@ test_ssh_include_scope() {
 
 test_zsh_loads() {
   setup
-  command -v zsh >/dev/null || { teardown; return; }
+  need zsh || { teardown; return; }
   run --modules zsh --set GREETING=0
   check 'zsh -ic "alias amend" 2>/dev/null | grep -q force-with-lease' "zsh aliases not loaded"
   check '[ "$(zsh -ic "print \$FOO" 2>/dev/null)" = 1 ]' "user .zshrc content not loaded"
@@ -126,7 +142,7 @@ test_ssh_agent_conflict_is_skipped() {
 
 test_ssh_agent_is_shared() {
   setup
-  { command -v zsh && command -v ssh-agent; } >/dev/null || { teardown; return; }
+  need zsh ssh-agent || { teardown; return; }
   sock="$T/agent.sock"
   run --modules "zsh ssh-agent" --set GREETING=0 --set SSH_AGENT_SOCK="$sock"
   check '[ "$(env -u SSH_AUTH_SOCK zsh -ic "print \$SSH_AUTH_SOCK" 2>/dev/null | tail -1)" = "$sock" ]' "shell does not use SSH_AGENT_SOCK"
@@ -166,7 +182,7 @@ test_uninstall_restores_files() {
 
 test_tmux_block_and_user_settings_win() {
   setup
-  command -v tmux >/dev/null || { teardown; return; }
+  need tmux || { teardown; return; }
   printf 'set -g history-limit 1234\n' > "$HOME/.tmux.conf"
   cp "$HOME/.tmux.conf" "$T/orig/"
   run --modules tmux
@@ -197,7 +213,7 @@ test_custom_dir_and_paths() {
 test_moved_clone_keeps_working() {
   setup
   cp -R "$REPO_DIR" "$T/clone"
-  "$T/clone/install.sh" --modules zsh --set GREETING=0 >/dev/null 2>&1
+  ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$T/clone/install.sh" --modules zsh --set GREETING=0 >/dev/null 2>&1
   rm -rf "$T/clone"
   check 'zsh -ic "alias amend" 2>/dev/null | grep -q force-with-lease' "install depends on the clone"
   teardown
@@ -298,7 +314,7 @@ fake_plugins() {
 
 test_plugins_load_in_order_and_stay_global() {
   setup
-  command -v zsh >/dev/null || { teardown; return; }
+  need zsh || { teardown; return; }
   fake_plugins
   run --modules zsh --set GREETING=0
   check '[ "$(MBC_PLUGIN_SEARCH="$T/brew" zsh -ic "print -r -- \${MBC_ORDER[*]} \$FAKE_AS_VAR" 2>/dev/null | tail -1)" = "as hl 1" ]' "plugins not loaded in order, or plugin variables not global"
@@ -308,7 +324,7 @@ test_plugins_load_in_order_and_stay_global() {
 
 test_plugins_not_loaded_twice() {
   setup
-  command -v zsh >/dev/null || { teardown; return; }
+  need zsh || { teardown; return; }
   fake_plugins
   printf 'source "%s"\n' "$T/brew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" >> "$HOME/.zshrc"
   run --modules zsh --set GREETING=0
@@ -318,7 +334,7 @@ test_plugins_not_loaded_twice() {
 
 test_missing_plugins_are_reported() {
   setup
-  command -v zsh >/dev/null || { teardown; return; }
+  need zsh || { teardown; return; }
   mkdir -p "$T/empty"
   MBC_PLUGIN_SEARCH="$T/empty" run --modules zsh --set GREETING=0
   check 'grep -q "Missing  *zsh-autosuggestions zsh-syntax-highlighting" "$T/out"' "missing plugins not reported"
@@ -332,20 +348,21 @@ test_missing_plugins_are_reported() {
 
 test_real_plugins_load() {
   setup
-  command -v zsh >/dev/null || { teardown; return; }
+  need zsh || { teardown; return; }
   MBC_PLUGIN_CHECK_OUT=$(MBC_PLUGINS_CHECK=1 zsh -f -c "source $REPO_DIR/zsh/plugins.zsh")
-  [ -z "$MBC_PLUGIN_CHECK_OUT" ] || { teardown; return; }
+  [ -z "$MBC_PLUGIN_CHECK_OUT" ] || { skip "zsh plugins are not installed"; teardown; return; }
   run --modules zsh --set GREETING=0
   check '[ "$(zsh -ic "print \${+functions[_zsh_autosuggest_start]} \${ZSH_HIGHLIGHT_VERSION:+set}" 2>/dev/null | tail -1)" = "1 set" ]' "installed plugins did not load"
   check '[ -z "$(zsh -ic true 2>&1 >/dev/null)" ]' "shell printed errors with real plugins"
   teardown
 }
 
+[ -z "${MBC_TEST_BASH:-}" ] || printf 'install.sh runs with %s\n' "$("$MBC_TEST_BASH" -c 'echo "$BASH_VERSION"')"
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
   printf '%s\n' "$t"
   before=$FAIL
   $t
   [ "$FAIL" = "$before" ] || sed 's/^/      | /' "$T/out" 2>/dev/null || true
 done
-printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
+printf '\n%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
 [ "$FAIL" = 0 ]

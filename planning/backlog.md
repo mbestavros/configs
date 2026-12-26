@@ -12,10 +12,8 @@ waits for him.
 
 ## Ready
 
-1. [0002 step 2](proposals/0002-ci.md#plan): add `MBC_REQUIRE_ALL` and
-   `MBC_TEST_BASH` to the tests.
-2. [0002 step 3](proposals/0002-ci.md#plan): add the workflow.
-3. [0002 step 4](proposals/0002-ci.md#plan): docs.
+1. [0002 step 3](proposals/0002-ci.md#plan): add the workflow.
+2. [0002 step 4](proposals/0002-ci.md#plan): docs.
 
 ## Blocked
 
