@@ -344,7 +344,8 @@ test_missing_plugins_are_reported() {
   MBC_PLUGIN_SEARCH="$T/empty" run --modules zsh --set GREETING=0
   check 'grep -q "Missing  *zsh-autosuggestions zsh-syntax-highlighting" "$T/out"' "missing plugins not reported"
   check 'grep -q "Install with  *brew install\|Install with  *sudo" "$T/out"' "no install command shown"
-  err=$(MBC_PLUGIN_SEARCH="$T/empty" zsh -ic true 2>&1 >/dev/null)
+  # -d skips the system rc files. Ubuntu's /etc/zsh/zshrc runs compinit, which can stop at a prompt with no terminal.
+  err=$(MBC_PLUGIN_SEARCH="$T/empty" zsh -d -ic true 2>&1 >/dev/null)
   check '[ -z "$err" ]' "shell printed errors with plugins missing: $err"
   fake_plugins
   MBC_PLUGIN_SEARCH="$T/brew" run
@@ -359,7 +360,7 @@ test_real_plugins_load() {
   [ -z "$MBC_PLUGIN_CHECK_OUT" ] || { skip "zsh plugins are not installed"; teardown; return; }
   run --modules zsh --set GREETING=0
   check '[ "$(zsh -ic "print \${+functions[_zsh_autosuggest_start]} \${ZSH_HIGHLIGHT_VERSION:+set}" 2>/dev/null | tail -1)" = "1 set" ]' "installed plugins did not load"
-  err=$(zsh -ic true 2>&1 >/dev/null)
+  err=$(zsh -d -ic true 2>&1 >/dev/null)
   check '[ -z "$err" ]' "shell printed errors with real plugins: $err"
   teardown
 }
