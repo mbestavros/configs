@@ -13,6 +13,8 @@ set -uo pipefail
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd -P)
 INSTALL="$REPO_DIR/install.sh"
 PASS=0 FAIL=0 SKIP=0
+LAST_OUT=$(mktemp)
+trap 'rm -f "$LAST_OUT"' EXIT
 
 fail() { printf '    FAIL: %s\n' "$*"; FAIL=$((FAIL + 1)); }
 ok() { PASS=$((PASS + 1)); }
@@ -49,7 +51,8 @@ setup() {
   cp "$HOME/.zshrc" "$HOME/.gitconfig" "$HOME/.vimrc" "$HOME/.ssh/config" "$T/orig/"
 }
 
-teardown() { rm -rf "$T"; }
+# Keep the last installer output, so that the runner can show it for a failed test.
+teardown() { cp "$T/out" "$LAST_OUT" 2>/dev/null || : > "$LAST_OUT"; rm -rf "$T"; }
 
 run() { ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$INSTALL" "$@" >"$T/out" 2>&1; }
 
@@ -113,7 +116,9 @@ test_ssh_include_scope() {
   run --modules ssh --set SSH_KEY=~/.ssh/id_ed25519
   check 'ssh -G -F "$HOME/.ssh/config" github.com 2>/dev/null | grep -qx "identityfile $HOME/.ssh/id_ed25519"' "ssh IdentityFile not rendered"
   check 'ssh -G -F "$HOME/.ssh/config" example.com 2>/dev/null | grep -qx "user alice"' "user Host block broke"
-  check '[ "$(stat -f %Lp "$HOME/.config/mbconfigs/ssh/config" 2>/dev/null || stat -c %a "$HOME/.config/mbconfigs/ssh/config")" = 600 ]' "ssh config not mode 600"
+  check '[ "$(grep -m1 -E "^(Host|IgnoreUnknown)" "$HOME/.config/mbconfigs/ssh/config")" = "IgnoreUnknown UseKeychain" ]' "IgnoreUnknown is not before the first Host line"
+  # GNU stat -f means file system status, so try the GNU form first.
+  check '[ "$(stat -c %a "$HOME/.config/mbconfigs/ssh/config" 2>/dev/null || stat -f %Lp "$HOME/.config/mbconfigs/ssh/config")" = 600 ]' "ssh config not mode 600"
   teardown
 }
 
@@ -339,7 +344,8 @@ test_missing_plugins_are_reported() {
   MBC_PLUGIN_SEARCH="$T/empty" run --modules zsh --set GREETING=0
   check 'grep -q "Missing  *zsh-autosuggestions zsh-syntax-highlighting" "$T/out"' "missing plugins not reported"
   check 'grep -q "Install with  *brew install\|Install with  *sudo" "$T/out"' "no install command shown"
-  check '[ -z "$(MBC_PLUGIN_SEARCH="$T/empty" zsh -ic true 2>&1 >/dev/null)" ]' "shell printed errors with plugins missing"
+  err=$(MBC_PLUGIN_SEARCH="$T/empty" zsh -ic true 2>&1 >/dev/null)
+  check '[ -z "$err" ]' "shell printed errors with plugins missing: $err"
   fake_plugins
   MBC_PLUGIN_SEARCH="$T/brew" run
   check '! grep -q "Missing" "$T/out"' "installed plugins reported as missing"
@@ -353,7 +359,8 @@ test_real_plugins_load() {
   [ -z "$MBC_PLUGIN_CHECK_OUT" ] || { skip "zsh plugins are not installed"; teardown; return; }
   run --modules zsh --set GREETING=0
   check '[ "$(zsh -ic "print \${+functions[_zsh_autosuggest_start]} \${ZSH_HIGHLIGHT_VERSION:+set}" 2>/dev/null | tail -1)" = "1 set" ]' "installed plugins did not load"
-  check '[ -z "$(zsh -ic true 2>&1 >/dev/null)" ]' "shell printed errors with real plugins"
+  err=$(zsh -ic true 2>&1 >/dev/null)
+  check '[ -z "$err" ]' "shell printed errors with real plugins: $err"
   teardown
 }
 
@@ -362,7 +369,7 @@ for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
   printf '%s\n' "$t"
   before=$FAIL
   $t
-  [ "$FAIL" = "$before" ] || sed 's/^/      | /' "$T/out" 2>/dev/null || true
+  [ "$FAIL" = "$before" ] || sed 's/^/      | /' "$LAST_OUT"
 done
 printf '\n%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
 [ "$FAIL" = 0 ]

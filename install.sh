@@ -209,7 +209,9 @@ validate() {
   case $kind in
     zsh) command -v zsh >/dev/null || return 0; zsh -n "$file" 2>/dev/null ;;
     git) git config --file "$file" --includes --list >/dev/null 2>&1 ;;
-    ssh) command -v ssh >/dev/null || return 0; ssh -G -F "$file" github.com >/dev/null 2>&1 ;;
+    ssh)
+      command -v ssh >/dev/null || return 0
+      ssh -G -F "$file" github.com >/dev/null 2>&1 && ssh -G -F "$file" mbconfigs.invalid >/dev/null 2>&1 ;;
     vim) command -v vim >/dev/null || return 0; vim -Nu "$file" -i NONE -es -c 'qa!' </dev/null >/dev/null 2>&1 ;;
     tmux)
       command -v tmux >/dev/null || return 0
