@@ -1,0 +1,45 @@
+name: test
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      MBC_REQUIRE_ALL: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh tmux vim shellcheck zsh-autosuggestions zsh-syntax-highlighting
+
+      - name: Install tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install tmux shellcheck zsh-autosuggestions zsh-syntax-highlighting
+
+      - name: shellcheck
+        run: shellcheck install.sh tests/install_test.sh
+
+      - name: Tests
+        run: tests/install_test.sh
+
+      - name: Tests with /bin/bash 3.2
+        if: runner.os == 'macOS'
+        env:
+          MBC_TEST_BASH: /bin/bash
+        run: tests/install_test.sh
