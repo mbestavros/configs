@@ -160,6 +160,25 @@ test_uninstall_restores_files() {
   teardown
 }
 
+test_tmux_block_and_user_settings_win() {
+  setup
+  command -v tmux >/dev/null || { teardown; return; }
+  printf 'set -g history-limit 1234\n' > "$HOME/.tmux.conf"
+  cp "$HOME/.tmux.conf" "$T/orig/"
+  run --modules tmux
+  check '[ "$(count_marks "$HOME/.tmux.conf")" = 1 ]' ".tmux.conf does not have one block"
+  check '[ "$(head -1 "$HOME/.tmux.conf" | grep -c mbconfigs)" = 1 ]' "tmux block is not at the top"
+  sock="$T/tmux.sock"
+  tmux -S "$sock" -f "$HOME/.tmux.conf" new-session -d
+  check '[ "$(tmux -S "$sock" show -gv mouse)" = on ]' "tmux did not load the repo config"
+  check '[ "$(tmux -S "$sock" show -gv history-limit)" = 1234 ]' "repo tmux config overrode the user value"
+  check 'tmux -S "$sock" list-keys -T prefix R | grep -q "$HOME/.tmux.conf"' "reload key does not use TMUX_CONF"
+  tmux -S "$sock" kill-server 2>/dev/null
+  run --uninstall
+  check 'cmp -s "$HOME/.tmux.conf" "$T/orig/.tmux.conf"' "uninstall did not restore .tmux.conf"
+  teardown
+}
+
 test_custom_dir_and_paths() {
   setup
   mkdir -p "$T/dots"

@@ -20,7 +20,7 @@ cd configs
 
 ## Choose what to install
 
-Default modules: `zsh git vim`. Opt-in modules: `ssh ssh-agent ghostty zed vscode`.
+Default modules: `zsh git vim`. Opt-in modules: `tmux ssh ssh-agent ghostty zed vscode`.
 
 ```sh
 ./install.sh --modules "zsh git vim ssh ssh-agent"
@@ -52,6 +52,7 @@ The zsh module loads [zsh-autosuggestions](https://github.com/zsh-users/zsh-auto
 | `zsh/` | Aliases, PATH, OS-specific settings, greeting, shared ssh-agent | `~/.zshrc` (bottom) |
 | `git/` | Shared settings and SSH push for GitHub | `~/.gitconfig` (top) |
 | `vim/` | Editor settings | `~/.vimrc` (top) |
+| `tmux/` | Mouse, clipboard over SSH, key bindings, status bar | `~/.tmux.conf` (top) |
 | `ssh/` | github.com settings (see `ssh/README.md`) | `~/.ssh/config` (top) |
 | `apps/` | App configs. `ghostty`, `zed`, and `vscode` install with the installer. The rest install by hand. | See each directory |
 | `themes/` | Terminal color schemes | By hand |

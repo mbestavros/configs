@@ -12,6 +12,7 @@ MBC_DIR="$HOME/.config/mbconfigs"
 #   zsh        Source zsh/init.zsh from ZSHRC (aliases, PATH, OS settings)
 #   git        Include git/gitconfig from GITCONFIG
 #   vim        Source vim/vimrc from VIMRC
+#   tmux       Source tmux/tmux.conf from TMUX_CONF
 #   ssh        Include ssh/config from SSH_CONFIG (github.com settings)
 #   ssh-agent  Share one ssh-agent across shells (needs zsh)
 #   ghostty    Copy the Ghostty config if none exists
@@ -36,6 +37,8 @@ SSH_AGENT_ONLY_REMOTE=0
 ZSHRC="$HOME/.zshrc"
 GITCONFIG="$HOME/.gitconfig"
 VIMRC="$HOME/.vimrc"
+# tmux 3.1 and later also reads $HOME/.config/tmux/tmux.conf
+TMUX_CONF="$HOME/.tmux.conf"
 SSH_CONFIG="$HOME/.ssh/config"
 
 # App config targets

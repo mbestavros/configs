@@ -8,9 +8,9 @@ REPO_DIR=$(cd "$(dirname "$0")" && pwd -P)
 BEGIN_MARK='>>> mbconfigs >>>'
 END_MARK='<<< mbconfigs <<<'
 STAMP=$(date +%Y%m%d-%H%M%S)
-KNOWN_MODULES="zsh git vim ssh ssh-agent ghostty zed vscode"
-CONF_KEYS="MBC_DIR MODULES GREETING GIT_SSH_PUSH SSH_KEY SSH_AGENT_SOCK SSH_AGENT_ONLY_REMOTE ZSHRC GITCONFIG VIMRC SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS"
-PATH_KEYS="MBC_DIR SSH_KEY SSH_AGENT_SOCK ZSHRC GITCONFIG VIMRC SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS"
+KNOWN_MODULES="zsh git vim tmux ssh ssh-agent ghostty zed vscode"
+CONF_KEYS="MBC_DIR MODULES GREETING GIT_SSH_PUSH SSH_KEY SSH_AGENT_SOCK SSH_AGENT_ONLY_REMOTE ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS"
+PATH_KEYS="MBC_DIR SSH_KEY SSH_AGENT_SOCK ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS"
 
 usage() {
   cat <<'EOF'
@@ -33,7 +33,7 @@ Options:
   -u, --uninstall      Remove the marked blocks from all dotfiles.
   -h, --help           Show this help.
 
-Modules: zsh git vim ssh ssh-agent ghostty zed vscode
+Modules: zsh git vim tmux ssh ssh-agent ghostty zed vscode
 See install.conf.example for all settings.
 EOF
 }
@@ -75,6 +75,7 @@ SSH_AGENT_ONLY_REMOTE=0
 ZSHRC="$HOME/.zshrc"
 GITCONFIG="$HOME/.gitconfig"
 VIMRC="$HOME/.vimrc"
+TMUX_CONF="$HOME/.tmux.conf"
 SSH_CONFIG="$HOME/.ssh/config"
 GHOSTTY_CONFIG="$XDG/ghostty/config.ghostty"
 ZED_SETTINGS="$XDG/zed/settings.json"
@@ -145,7 +146,7 @@ for m in $MODULES; do
 done
 
 # Paths that go into dotfiles must be safe to quote.
-for key in MBC_DIR SSH_KEY SSH_AGENT_SOCK; do
+for key in MBC_DIR SSH_KEY SSH_AGENT_SOCK TMUX_CONF; do
   case ${!key} in
     *[\"\'\$\`\\]*|*$'\n'*) die "$key must not contain quotes, \$, backticks, backslashes, or newlines" ;;
   esac
@@ -193,6 +194,14 @@ validate() {
     git) git config --file "$file" --includes --list >/dev/null 2>&1 ;;
     ssh) command -v ssh >/dev/null || return 0; ssh -G -F "$file" github.com >/dev/null 2>&1 ;;
     vim) command -v vim >/dev/null || return 0; vim -Nu "$file" -i NONE -es -c 'qa!' </dev/null >/dev/null 2>&1 ;;
+    tmux)
+      command -v tmux >/dev/null || return 0
+      local sock rc=0
+      sock=$(mktemp -d)
+      tmux -S "$sock/s" -f /dev/null start-server \; source-file -n "$file" >/dev/null 2>&1 || rc=$?
+      rm -rf "$sock"
+      return "$rc"
+      ;;
     *) return 0 ;;
   esac
 }
@@ -313,6 +322,7 @@ if [ "$UNINSTALL" = 1 ]; then
   remove_block zsh "$ZSHRC" report
   remove_block git "$GITCONFIG" report
   remove_block vim "$VIMRC" report
+  remove_block tmux "$TMUX_CONF" report
   remove_block ssh "$SSH_CONFIG" report
   print_warnings
   printf '\nApp configs were not changed.\n'
@@ -382,7 +392,7 @@ row "Modules" "${ACTIVE:-none}"
 if [ "$DRY_RUN" != 1 ]; then
   mkdir -p "$MBC_DIR"
   touch "$MBC_DIR/.mbconfigs"
-  for d in zsh git vim ssh; do
+  for d in zsh git vim tmux ssh; do
     rm -rf "${MBC_DIR:?}/$d"
     cp -R "$REPO_DIR/$d" "$MBC_DIR/$d"
   done
@@ -434,6 +444,11 @@ if in_list vim "$ACTIVE"; then
   set_block vim "$VIMRC" top '"' 644 "execute 'silent! source ' . fnameescape('$MBC_DIR/vim/vimrc')"
 else
   remove_block vim "$VIMRC"
+fi
+if in_list tmux "$ACTIVE"; then
+  set_block tmux "$TMUX_CONF" top '#' 644 "$(printf 'source-file -q "%s/tmux/tmux.conf"\nbind R source-file "%s" \\; display-message "Config reloaded"' "$MBC_DIR" "$TMUX_CONF")"
+else
+  remove_block tmux "$TMUX_CONF"
 fi
 if in_list ssh "$ACTIVE"; then
   if [ "$DRY_RUN" != 1 ] && [ ! -d "$(dirname "$SSH_CONFIG")" ]; then
