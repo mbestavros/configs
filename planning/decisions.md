@@ -14,6 +14,14 @@ propose an idea.
 - 2026-12-26: The skills module links each skill into each `SKILL_DIRS`
   folder. Skills use only the portable Agent Skills format (Mark).
 
+## CI
+
+- 2026-12-26: CI uses the latest runner images and tool versions, with no
+  pins. It runs each Monday to find changes in them. GitHub sends an email
+  when a scheduled run fails (Mark).
+- 2026-12-26: CI runs the tests with `MBC_REQUIRE_ALL=1`, so a missing tool
+  is a failure, not a skip.
+
 ## Planning
 
 - 2026-12-26: `planning/` follows the planning-workflow skill (Mark).

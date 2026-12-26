@@ -138,8 +138,6 @@ If the clone or a file is missing, it prints nothing. This check finds the Firef
 
 ## Plan
 
-If Mark accepts [0002](0002-ci.md), build it first. Phase 1 changes `install.sh` a lot, and CI checks bash 3.2.
-
 ### Phase 1: doctor and greeting (proposed)
 
 1. [ ] Move the output functions to `lib/output.sh`. Move the copy step into `copy_files DIR`. Files: `install.sh`, `lib/output.sh`. Do not change the output. Done when: `tests/install_test.sh` passes, and `./install.sh --dry-run` output in a temp `HOME` is the same before and after. Documents: AGENTS.md (the output rule names `lib/output.sh`).
