@@ -235,6 +235,56 @@ test_app_config_not_overwritten() {
   teardown
 }
 
+test_skills_link_and_unlink() {
+  setup
+  link="$HOME/.claude/skills/planning-workflow"
+  run --dry-run --modules skills
+  check '[ ! -e "$link" ] && [ ! -L "$link" ]' "dry run created a skill link"
+  check 'grep -q "link the planning-workflow skill" "$T/out"' "dry run did not list the link"
+  run --modules skills
+  check '[ "$(readlink "$link")" = "$HOME/.config/mbconfigs/skills/planning-workflow" ]' "skill link does not point into MBC_DIR"
+  check '[ -f "$link/SKILL.md" ]' "SKILL.md not readable through the link"
+  run
+  check 'grep -q "planning-workflow  *no change" "$T/out"' "second run changed the link"
+  run --modules zsh
+  check '[ ! -L "$link" ]' "removed module kept the link"
+  run --modules skills
+  run --uninstall
+  check '[ ! -L "$link" ]' "uninstall kept the link"
+  teardown
+}
+
+test_skills_dirs_and_conflicts() {
+  setup
+  mkdir -p "$HOME/.claude/skills/planning-workflow" "$T/agent/skills"
+  touch "$HOME/.claude/skills/planning-workflow/mine"
+  ln -s "$T/elsewhere" "$T/agent/skills/user-skill"
+  ln -s "$HOME/.config/mbconfigs/skills/old-skill" "$T/agent/skills/old-skill"
+  run --modules skills --set SKILL_DIRS="~/.claude/skills:$T/agent/skills/"
+  check '[ -f "$HOME/.claude/skills/planning-workflow/mine" ]' "replaced a real skill folder without --force"
+  check 'grep -q "is not an mbconfigs link" "$T/out"' "no warning for an existing skill folder"
+  check '[ -L "$T/agent/skills/planning-workflow" ]' "second SKILL_DIRS entry not linked"
+  check '[ -L "$T/agent/skills/user-skill" ]' "removed a link that mbconfigs does not own"
+  check '[ ! -L "$T/agent/skills/old-skill" ]' "kept a link to a skill that is gone"
+  run --force
+  check '[ -L "$HOME/.claude/skills/planning-workflow" ]' "--force did not replace the skill folder"
+  check '[ -n "$(find "$HOME/.config/mbconfigs/backups" -name mine)" ]' "--force did not back up the skill folder"
+  run --set SKILL_DIRS=relative/path
+  check 'grep -q "must be an absolute path" "$T/out"' "accepted a relative SKILL_DIRS entry"
+  teardown
+}
+
+test_repo_skills_are_valid() {
+  local d name
+  for d in "$REPO_DIR"/skills/*/; do
+    d=${d%/}; name=${d##*/}
+    check '[ "$(head -1 "$d/SKILL.md")" = "---" ]' "$name: SKILL.md has no front matter"
+    check 'grep -qx "name: $name" "$d/SKILL.md"' "$name: name does not match the folder"
+    check 'grep -qE "^description: .{20,}" "$d/SKILL.md"' "$name: no description"
+    check 'printf %s "$name" | grep -qE "^[a-z0-9]+(-[a-z0-9]+)*$"' "$name: name is not lowercase with hyphens"
+  done
+}
+
 fake_plugins() {
   local p="$T/brew/share"
   mkdir -p "$p/zsh-autosuggestions" "$p/zsh-syntax-highlighting"

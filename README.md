@@ -20,7 +20,7 @@ cd configs
 
 ## Choose what to install
 
-Default modules: `zsh git vim`. Opt-in modules: `tmux ssh ssh-agent ghostty zed vscode`.
+Default modules: `zsh git vim`. Opt-in modules: `tmux ssh ssh-agent ghostty zed vscode skills`.
 
 ```sh
 ./install.sh --modules "zsh git vim ssh ssh-agent"
@@ -45,6 +45,19 @@ The zsh module loads [zsh-autosuggestions](https://github.com/zsh-users/zsh-auto
 - If `~/.zshrc` already loads a plugin, the module does not load it again.
 - The module loads zsh-syntax-highlighting last, as its docs require. Keep the mbconfigs block at the bottom of `~/.zshrc`.
 
+## Agent skills
+
+The `skills` module makes the skills in `skills/` available to coding agents. Each skill is a folder with a `SKILL.md` file in the open Agent Skills format, so any agent that reads that format can use it.
+
+- The installer copies `skills/` to `~/.config/mbconfigs/skills/`. Then it adds a symlink to each skill in each folder of `SKILL_DIRS` (default: `~/.claude/skills`).
+- To use the skills with another agent, add its skills folder to `SKILL_DIRS`, separated by a colon.
+- An agent that cannot load skills can read the `SKILL.md` file in `~/.config/mbconfigs/skills/` directly.
+- The installer does not replace a skill folder that it did not make. Use `--force` to replace it (with a backup).
+
+| Skill | Use |
+|---|---|
+| `planning-workflow` | Layout and rules for a project's `planning/` directory |
+
 ## Layout
 
 | Directory | Contents | Loaded from |
@@ -55,6 +68,7 @@ The zsh module loads [zsh-autosuggestions](https://github.com/zsh-users/zsh-auto
 | `tmux/` | Mouse, clipboard over SSH, key bindings, status bar | `~/.tmux.conf` (top) |
 | `ssh/` | github.com settings (see `ssh/README.md`) | `~/.ssh/config` (top) |
 | `apps/` | App configs. `ghostty`, `zed`, and `vscode` install with the installer. The rest install by hand. | See each directory |
+| `skills/` | Agent skills (see Agent skills) | Symlinks in each `SKILL_DIRS` folder |
 | `themes/` | Terminal color schemes | By hand |
 | `planning/` | Planned features and designs (see `planning/README.md`) | Not installed |
 

@@ -18,6 +18,7 @@ MBC_DIR="$HOME/.config/mbconfigs"
 #   ghostty    Copy the Ghostty config if none exists
 #   zed        Copy the Zed settings if none exist
 #   vscode     Copy the VS Code settings if none exist
+#   skills     Link the agent skills in skills/ into each SKILL_DIRS folder
 MODULES="zsh git vim"
 
 # zsh: print a greeting in new shells (1 or 0).
@@ -46,3 +47,8 @@ GHOSTTY_CONFIG="$HOME/.config/ghostty/config.ghostty"
 ZED_SETTINGS="$HOME/.config/zed/settings.json"
 # macOS default. On Linux: $HOME/.config/Code/User/settings.json
 VSCODE_SETTINGS="$HOME/Library/Application Support/Code/User/settings.json"
+
+# skills: the skills folder of each agent, separated by colons. To add an
+# agent, add its folder. Links in a folder that you remove stay; delete them
+# by hand or run with skills off before you remove the folder.
+SKILL_DIRS="$HOME/.claude/skills"

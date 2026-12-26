@@ -8,8 +8,8 @@ REPO_DIR=$(cd "$(dirname "$0")" && pwd -P)
 BEGIN_MARK='>>> mbconfigs >>>'
 END_MARK='<<< mbconfigs <<<'
 STAMP=$(date +%Y%m%d-%H%M%S)
-KNOWN_MODULES="zsh git vim tmux ssh ssh-agent ghostty zed vscode"
-CONF_KEYS="MBC_DIR MODULES GREETING GIT_SSH_PUSH SSH_KEY SSH_AGENT_SOCK SSH_AGENT_ONLY_REMOTE ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS"
+KNOWN_MODULES="zsh git vim tmux ssh ssh-agent ghostty zed vscode skills"
+CONF_KEYS="MBC_DIR MODULES GREETING GIT_SSH_PUSH SSH_KEY SSH_AGENT_SOCK SSH_AGENT_ONLY_REMOTE ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS SKILL_DIRS"
 PATH_KEYS="MBC_DIR SSH_KEY SSH_AGENT_SOCK ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS"
 
 usage() {
@@ -33,7 +33,7 @@ Options:
   -u, --uninstall      Remove the marked blocks from all dotfiles.
   -h, --help           Show this help.
 
-Modules: zsh git vim tmux ssh ssh-agent ghostty zed vscode
+Modules: zsh git vim tmux ssh ssh-agent ghostty zed vscode skills
 See install.conf.example for all settings.
 EOF
 }
@@ -83,6 +83,7 @@ case $(uname -s) in
   Darwin) VSCODE_SETTINGS="$HOME/Library/Application Support/Code/User/settings.json" ;;
   *) VSCODE_SETTINGS="$XDG/Code/User/settings.json" ;;
 esac
+SKILL_DIRS="$HOME/.claude/skills"
 
 # ---Arguments---
 DRY_RUN=0 DIFF=0 FORCE=0 UNINSTALL=0 CONFIG_FILE=""
@@ -141,6 +142,18 @@ for key in $PATH_KEYS; do
   printf -v "$key" '%s' "$(expand_tilde "${!key}")"
   case ${!key} in /*) ;; *) die "$key must be an absolute path: ${!key}" ;; esac
 done
+# SKILL_DIRS is a colon-separated list of paths.
+dirs="" old_ifs=$IFS
+set -f; IFS=:
+for d in $SKILL_DIRS; do
+  [ -n "$d" ] || continue
+  d=$(expand_tilde "$d"); d=${d%/}
+  case $d in /?*) ;; *) die "each SKILL_DIRS entry must be an absolute path: $d" ;; esac
+  case $d in *$'\n'*) die "SKILL_DIRS must not contain newlines" ;; esac
+  dirs="${dirs:+$dirs:}$d"
+done
+IFS=$old_ifs; set +f
+SKILL_DIRS=$dirs
 for m in $MODULES; do
   in_list "$m" "$KNOWN_MODULES" || die "unknown module: $m (known: $KNOWN_MODULES)"
 done
@@ -315,6 +328,65 @@ title() {
   fi
 }
 
+# ---Agent skills---
+# Each skill folder in MBC_DIR/skills gets a symlink in each SKILL_DIRS folder.
+
+# for_skill_dirs FUNC ARG: run FUNC DIR ARG for each SKILL_DIRS folder.
+for_skill_dirs() {
+  local d
+  while IFS= read -r d; do
+    [ -n "$d" ] && "$1" "$d" "$2"
+  done < <(printf '%s\n' "$SKILL_DIRS" | tr ':' '\n')
+}
+
+repo_skills() {
+  local d names=""
+  for d in "$REPO_DIR"/skills/*/; do
+    [ -f "$d/SKILL.md" ] || continue
+    d=${d%/}; names="${names:+$names }${d##*/}"
+  done
+  printf '%s' "$names"
+}
+
+# unlink_skills DIR KEEP: remove links in DIR into MBC_DIR/skills, except KEEP.
+unlink_skills() {
+  local dir=$1 keep=$2 link
+  [ -d "$dir" ] || return 0
+  for link in "$dir"/*; do
+    [ -L "$link" ] || continue
+    case $(readlink "$link") in "$MBC_DIR/skills/"*) ;; *) continue ;; esac
+    in_list "${link##*/}" "$keep" && continue
+    if [ "$DRY_RUN" = 1 ]; then row "$link" "remove the link"
+    else rm -f "$link"; row "$link" "removed the link"
+    fi
+  done
+}
+
+# link_skills DIR NAMES: link each skill in NAMES into DIR.
+link_skills() {
+  local dir=$1 name link src dest
+  for name in $2; do
+    link="$dir/$name" src="$MBC_DIR/skills/$name"
+    if [ -L "$link" ] && [ "$(readlink "$link")" = "$src" ]; then
+      row "$link" "no change"
+    elif [ ! -e "$link" ] && [ ! -L "$link" ]; then
+      if [ "$DRY_RUN" = 1 ]; then row "$link" "link the $name skill"
+      else mkdir -p "$dir"; ln -s "$src" "$link"; row "$link" "linked the $name skill"
+      fi
+    elif [ "$FORCE" = 1 ]; then
+      if [ "$DRY_RUN" = 1 ]; then row "$link" "replace with a link (--force)"
+      else
+        dest="$MBC_DIR/backups/$STAMP$link"
+        mkdir -p "$(dirname "$dest")"; mv "$link" "$dest"; BACKED_UP=1
+        ln -s "$src" "$link"; row "$link" "replaced with a link (--force)"
+      fi
+    else
+      row "$link" "skipped: see warnings"
+      warn "$(short "$link") already exists and is not an mbconfigs link. Remove it, or use --force."
+    fi
+  done
+}
+
 # ---Uninstall---
 if [ "$UNINSTALL" = 1 ]; then
   title uninstall
@@ -324,6 +396,8 @@ if [ "$UNINSTALL" = 1 ]; then
   remove_block vim "$VIMRC" report
   remove_block tmux "$TMUX_CONF" report
   remove_block ssh "$SSH_CONFIG" report
+  section "Agent skills"
+  for_skill_dirs unlink_skills ""
   print_warnings
   printf '\nApp configs were not changed.\n'
   if [ "$DRY_RUN" = 1 ]; then
@@ -392,7 +466,7 @@ row "Modules" "${ACTIVE:-none}"
 if [ "$DRY_RUN" != 1 ]; then
   mkdir -p "$MBC_DIR"
   touch "$MBC_DIR/.mbconfigs"
-  for d in zsh git vim tmux ssh; do
+  for d in zsh git vim tmux ssh skills; do
     rm -rf "${MBC_DIR:?}/$d"
     cp -R "$REPO_DIR/$d" "$MBC_DIR/$d"
   done
@@ -517,6 +591,15 @@ if in_list ghostty "$ACTIVE"; then
 fi
 in_list zed "$ACTIVE" && install_app zed "$REPO_DIR/apps/zed/settings.json" "$ZED_SETTINGS"
 in_list vscode "$ACTIVE" && install_app vscode "$REPO_DIR/apps/vscode/settings.json" "$VSCODE_SETTINGS"
+
+section "Agent skills"
+if in_list skills "$ACTIVE"; then
+  SKILLS=$(repo_skills)
+  for_skill_dirs unlink_skills "$SKILLS"
+  for_skill_dirs link_skills "$SKILLS"
+else
+  for_skill_dirs unlink_skills ""
+fi
 
 print_warnings
 printf '\n'

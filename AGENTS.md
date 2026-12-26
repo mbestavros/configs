@@ -37,6 +37,14 @@ Update each of these places. Use the `tmux` module as an example.
 6. `README.md`: the module lists and the Layout table.
 7. `tests/install_test.sh`: install, override, and uninstall tests.
 
+### Agent skills
+
+Skills in `skills/` must work with any agent that reads the Agent Skills format.
+
+- Use only `name` and `description` in the `SKILL.md` front matter. `name` must match the folder name.
+- Do not name the tools or commands of one agent. Write "read the file" or "run the tests".
+- Refer to other files of the skill by a path relative to `SKILL.md`.
+
 ## Planning
 
 Plans for features and designs are in `planning/`. Read `planning/README.md` before you change any file there.
