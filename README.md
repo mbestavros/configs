@@ -56,6 +56,7 @@ The zsh module loads [zsh-autosuggestions](https://github.com/zsh-users/zsh-auto
 | `ssh/` | github.com settings (see `ssh/README.md`) | `~/.ssh/config` (top) |
 | `apps/` | App configs. `ghostty`, `zed`, and `vscode` install with the installer. The rest install by hand. | See each directory |
 | `themes/` | Terminal color schemes | By hand |
+| `planning/` | Planned features and designs (see `planning/README.md`) | Not installed |
 
 Put settings for one machine in `~/.zshrc.local`. See `zsh/zshrc.local.example`.
 
