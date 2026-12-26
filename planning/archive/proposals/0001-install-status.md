@@ -1,6 +1,8 @@
+> Archived 2026-12-26. Not current. Current design: [proposals/0004-guided-setup.md](../../proposals/0004-guided-setup.md).
+
 # 0001: Show install status
 
-Status: proposed (2026-12-26). Read when: you change how the installer reports what it will change, or what MBC_DIR holds.
+Status: dropped (2026-12-26). Merged into 0004. Read when: you change how the installer reports what it will change, or what MBC_DIR holds.
 
 ## Problem
 
@@ -63,3 +65,4 @@ Draft:
 ## Decisions
 
 - 2026-12-26: Proposed.
+- 2026-12-26: Merge into 0004 as the doctor command. (Mark)

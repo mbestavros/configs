@@ -12,8 +12,10 @@ and [AGENTS.md](../AGENTS.md) describe the layout and the installer.
 
 | Document | Read when |
 |---|---|
+| [overview.md](overview.md) | Planning a feature; deciding if an idea fits the project |
 | [backlog.md](backlog.md) | Choosing or finishing work, or Mark asks what waits for him |
 | [decisions.md](decisions.md) | Changing a rule of the installer; proposing an idea (check Not planned) |
+| archive/ | Only for the history or the reason of a decision |
 
 ## Proposals
 
@@ -21,9 +23,9 @@ Open proposals only.
 
 | ID | Title | Status |
 |---|---|---|
-| [0001](proposals/0001-install-status.md) | Show install status | proposed |
 | [0002](proposals/0002-ci.md) | Run tests in CI | proposed |
 | [0003](proposals/0003-brewfile.md) | Install packages from a Brewfile | proposed |
+| [0004](proposals/0004-guided-setup.md) | Add a guided setup for new machines | proposed |
 
 ## Local rules
 

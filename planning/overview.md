@@ -1,0 +1,47 @@
+# Overview
+
+Status: current. Read when: you plan a feature, or you decide if an idea fits the project.
+
+## Purpose
+
+configs holds Mark's settings for his everyday tools. The goal is one setup path for a new machine:
+
+1. Clone the repo once.
+2. Run the setup script.
+3. The script guides Mark through the setup of each core tool.
+4. At the end, the machine is comfortable and works for daily use.
+
+Built now: `install.sh` installs the config modules (see the repo [README.md](../README.md)). The guided setup is in [0004](proposals/0004-guided-setup.md).
+
+## Goals
+
+- One entry point on a new machine: clone the repo, then run one script.
+- Guide Mark through each core tool: packages, shell, configs, git, SSH, GitHub.
+- At the end, show what changed, what was skipped, and the manual steps that remain.
+- Tell Mark at any time if the machine matches the repo.
+- Run again safely. A second run changes only what differs.
+
+## Mark keeps control
+
+The setup has a light touch. Each design must follow these rules:
+
+- Show each change before it happens. Ask before each step. Mark can skip each step.
+- Show each command before it runs. Ask again before a `sudo` command.
+- Do not replace Mark's own files. Add marked blocks, and copy an app config only if none exists.
+- Keep a backup before each change to a file.
+- Remember the answers, so that the next run asks fewer questions.
+- Change the system only when Mark runs a script. Shell startup reads state only.
+
+## Non-goals
+
+- Manage the full state of a system, as nix-darwin or Ansible do.
+- Install or update software without a confirmation.
+- Keep secrets or private keys in the repo.
+- Upload data, such as an SSH public key, to a service. The script shows the data and Mark adds it.
+
+## Constraints
+
+- The scripts must run on a new machine before any package is installed. On macOS, that means `/bin/bash` 3.2 (see the code rules in [AGENTS.md](../AGENTS.md)) and only the tools that come with the system and git.
+- Systems: macOS with Homebrew, and Linux with dnf, apt, or pacman.
+- Shell startup must not use the network or add a delay that Mark can feel.
+- Tests use a temporary `HOME` and do not change the real dotfiles.
