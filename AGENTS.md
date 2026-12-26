@@ -47,15 +47,12 @@ Skills in `skills/` must work with any agent that reads the Agent Skills format.
 
 ## Planning
 
-Plans for features and designs are in `planning/`. Read `planning/README.md` before you change any file there.
+Plans, designs, and decisions are in `planning/`. They follow the planning-workflow skill. If your agent cannot load skills, read `skills/planning-workflow/SKILL.md`.
 
-- Before you start a feature, look for its item in `planning/`. Follow its Design and Plan sections. If the work must differ from the design, stop and ask the user.
-- Do not start work on an item with status `proposed`. The user must agree to the design first. Then set the status to `accepted`.
-- When you start work, set the status to `in-progress`. Check off each Plan step in the same commit as the work.
-- When the work is merged, set the status to `done`.
-- Record each design decision in the item's Decisions section, with the date.
-- Update the Items table in `planning/README.md` in the same commit as each status change.
-- Do not propose an idea from the Not planned table again unless the reason no longer applies.
+- Before you change code, read `planning/README.md`. It says which documents to read.
+- Do not read `planning/archive/` unless you need history.
+- Do not start a proposal that Mark has not accepted.
+- Update the planning documents in the same commit as the change.
 
 ## Writing
 

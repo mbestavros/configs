@@ -1,12 +1,6 @@
----
-id: 0001
-title: Show install status
-status: proposed
-created: 2026-12-26
-updated: 2026-12-26
----
-
 # 0001: Show install status
+
+Status: proposed (2026-12-26). Read when: you change how the installer reports what it will change, or what MBC_DIR holds.
 
 ## Problem
 
@@ -56,15 +50,15 @@ Draft:
 
 ## Plan
 
-- [ ] Move the copy step into a function. Keep the install output the same.
-- [ ] Add `--status` and the commit record.
-- [ ] Tests: a stale fragment, a generated file, a missing module directory, exit codes.
-- [ ] Docs: README.md install section, `--help`.
+1. [ ] Move the copy step into a function. Keep the install output the same.
+2. [ ] Add `--status` and the commit record.
+3. [ ] Tests: a stale fragment, a generated file, a missing module directory, exit codes.
+4. [ ] Docs: README.md install section, `--help`.
 
 ## Open questions
 
-- Use a new `--status` flag, or extend `--dry-run`?
-- Should the zsh greeting warn when the install is out of date? It would run a check in each new shell.
+- Q1: Use a new `--status` flag, or extend `--dry-run`?
+- Q2: Should the zsh greeting warn when the install is out of date? It would run a check in each new shell.
 
 ## Decisions
 

@@ -1,12 +1,6 @@
----
-id: 0003
-title: Install packages from a Brewfile
-status: proposed
-created: 2026-12-26
-updated: 2026-12-26
----
-
 # 0003: Install packages from a Brewfile
+
+Status: proposed (2026-12-26). Read when: you add a package check to the installer, or set up a new Mac.
 
 ## Problem
 
@@ -39,16 +33,16 @@ Draft:
 
 ## Plan
 
-- [ ] Build the Brewfile from the packages on the main Mac. Review the list with Mark.
-- [ ] Add the `brew` module and the check.
-- [ ] Tests: use a fake `brew` on PATH.
-- [ ] Docs: README.md, install.conf.example.
+1. [ ] Build the Brewfile from the packages on the main Mac. Review the list with Mark.
+2. [ ] Add the `brew` module and the check.
+3. [ ] Tests: use a fake `brew` on PATH.
+4. [ ] Docs: README.md, install.conf.example.
 
 ## Open questions
 
-- Which installed packages belong in the shared list, and which are only for one machine?
-- Should the zsh plugin check move into the Brewfile check on macOS?
-- Should the module also add an `update` step that runs `brew bundle`?
+- Q1: Which installed packages belong in the shared list, and which are only for one machine?
+- Q2: Should the zsh plugin check move into the Brewfile check on macOS?
+- Q3: Should the module also add an `update` step that runs `brew bundle`?
 
 ## Decisions
 
