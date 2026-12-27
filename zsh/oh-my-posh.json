@@ -10,12 +10,6 @@
       "newline": true,
       "segments": [
         {
-          "type": "text",
-          "style": "plain",
-          "foreground": "p:c240",
-          "template": "╭─"
-        },
-        {
           "type": "os",
           "style": "diamond",
           "foreground": "p:c232",
@@ -158,12 +152,6 @@
       "alignment": "left",
       "newline": true,
       "segments": [
-        {
-          "type": "text",
-          "style": "plain",
-          "foreground": "p:c240",
-          "template": "╰─"
-        },
         {
           "type": "text",
           "style": "plain",

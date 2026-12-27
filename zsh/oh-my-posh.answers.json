@@ -11,7 +11,7 @@
     "tail": "flat",
     "lines": 2,
     "connect": "dotted",
-    "frame": "left",
+    "frame": "none",
     "spacing": true,
     "transient": false,
     "streaming": true
