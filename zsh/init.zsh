@@ -12,6 +12,9 @@ case $OSTYPE in
   linux*)  source "$MBC_DIR/zsh/os/linux.zsh" ;;
 esac
 
+# After the OS file, which puts Homebrew completions on fpath.
+source "$MBC_DIR/zsh/options.zsh"
+
 if (( ${MBC_MODULES[(Ie)ssh-agent]} )); then
   source "$MBC_DIR/zsh/ssh-agent.zsh"
 fi

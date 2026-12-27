@@ -187,6 +187,53 @@ test_zsh_loads() {
   teardown
 }
 
+test_zsh_options_and_keys() {
+  setup
+  need zsh || { teardown; return; }
+  run --modules zsh --set GREETING=0
+  # -d skips the system rc files. Ubuntu's /etc/zsh/zshrc runs compinit, which can stop at a prompt with no terminal.
+  out=$(TERM=xterm-256color zsh -d -ic 'setopt; print HISTSIZE=$HISTSIZE; bindkey "^[[A"; bindkey "^[[1;5C"; bindkey -M menuselect "^[[Z"; zstyle -L ":completion:*" menu; alias ls' 2>&1)
+  for opt in autocd autopushd sharehistory extendedhistory histignorespace interactivecomments completeinword; do
+    check 'printf "%s\n" "$out" | grep -qx "$opt"' "option $opt not set"
+  done
+  check 'printf "%s\n" "$out" | grep -qx "noflowcontrol"' "flow control not off"
+  check 'printf "%s\n" "$out" | grep -qx "HISTSIZE=50000"' "HISTSIZE not set"
+  check 'printf "%s\n" "$out" | grep -q "up-line-or-beginning-search"' "Up does not search by prefix"
+  check 'printf "%s\n" "$out" | grep -q "forward-word"' "Ctrl+Right not bound"
+  check 'printf "%s\n" "$out" | grep -q "reverse-menu-complete"' "Shift+Tab not bound in the menu"
+  check 'printf "%s\n" "$out" | grep -q "menu select"' "completion menu not set"
+  check 'printf "%s\n" "$out" | grep -q "^ls=.ls -.*color\|^ls=.ls -G"' "ls has no colors"
+  check 'ls "$HOME"/.cache/zsh/zcompdump-* >/dev/null 2>&1' "compinit dump not in the cache folder"
+  err=$(zsh -d -ic true 2>&1 >/dev/null)
+  check '[ -z "$err" ]' "shell printed errors: $err"
+  teardown
+}
+
+test_zsh_options_keep_an_earlier_compinit() {
+  setup
+  need zsh || { teardown; return; }
+  printf 'autoload -Uz compinit\ncompinit -i -d "$HOME/.zcompdump-mine"\n' >> "$HOME/.zshrc"
+  run --modules zsh --set GREETING=0
+  zsh -d -ic true >/dev/null 2>&1
+  check '[ -f "$HOME/.zcompdump-mine" ]' "the earlier compinit did not run"
+  check '! ls "$HOME"/.cache/zsh/zcompdump-* >/dev/null 2>&1' "compinit ran a second time"
+  teardown
+}
+
+test_homebrew_on_path() {
+  setup
+  need zsh || { teardown; return; }
+  mkdir -p "$T/brew/bin"
+  printf '#!/bin/sh\n' > "$T/brew/bin/brew"; chmod +x "$T/brew/bin/brew"
+  out=$(MBC_BREW_PREFIXES="$T/none $T/brew" zsh -fc 'unset HOMEBREW_PREFIX MANPATH; typeset -U path; path=(/usr/bin $2/bin /bin); source "$1"; print -r -- $HOMEBREW_PREFIX $HOMEBREW_REPOSITORY $path[1] $path[2] ${#path} $fpath[1]' zsh "$REPO_DIR/zsh/os/darwin.zsh" "$T/brew")
+  check '[ "$out" = "$T/brew $T/brew $T/brew/bin $T/brew/sbin 4 $T/brew/share/zsh/site-functions" ]' "Homebrew not first on PATH, or PATH has a copy: $out"
+  out=$(MBC_BREW_PREFIXES="$T/brew" HOMEBREW_PREFIX=/opt/mine zsh -fc 'typeset -U path; source "$1"; print -r -- $HOMEBREW_PREFIX $path[1]' zsh "$REPO_DIR/zsh/os/darwin.zsh")
+  check '[ "$out" = "/opt/mine /opt/mine/bin" ]' "a set HOMEBREW_PREFIX was replaced: $out"
+  out=$(MBC_BREW_PREFIXES="$T/none" zsh -fc 'unset HOMEBREW_PREFIX; source "$1"; print -r -- "${HOMEBREW_PREFIX:-none}"' zsh "$REPO_DIR/zsh/os/darwin.zsh")
+  check '[ "$out" = none ]' "a prefix with no brew was used: $out"
+  teardown
+}
+
 test_ssh_agent_conflict_is_skipped() {
   setup
   printf 'eval "$(ssh-agent -s)"\n' >> "$HOME/.zshrc"
