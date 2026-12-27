@@ -25,7 +25,7 @@ Open proposals only.
 
 | ID | Title | Status |
 |---|---|---|
-| [0005](proposals/0005-prompt-tool.md) | Edit the prompt with a tool and an answers file | proposed |
+| [0005](proposals/0005-prompt-tool.md) | Edit the prompt with a tool and an answers file | accepted |
 
 ## Local rules
 

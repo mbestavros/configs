@@ -1,6 +1,6 @@
 # 0005: Edit the prompt with a tool and an answers file
 
-Status: proposed (2026-12-27). Read when: you change the zsh prompt, `zsh/oh-my-posh.json`, or the prompt tool.
+Status: accepted (2026-12-27). Read when: you change the zsh prompt, `zsh/oh-my-posh.json`, or the prompt tool.
 Context: the prompt in the repo [README.md](../../README.md#prompt) and [decisions.md](../decisions.md#zsh-module).
 Research: [2026-12-26-prompt.md](../research/2026-12-26-prompt.md), section 8: Mark's prompt and the picker.
 
@@ -79,11 +79,11 @@ The tool:
 3. Shows a menu: `[1] Change one choice`, `[2] Go through all choices`, `[3] Browse the bundled themes`, `[4] Try in a live shell`, `[q] Quit`.
    - "Change one choice" lists each question with its current value. Mark picks one, and the tool shows the options of that question as rendered prompts, as the picker does now.
    - "Go through all choices" is the picker wizard, with the answers file as the start.
-   - "Browse the bundled themes" is the picker gallery. See Q1.
+   - "Browse the bundled themes" is the picker gallery. It shows the themes and writes nothing.
    - "Try in a live shell" runs `tools/prompt-shell.sh` with the new config in a temp file.
 4. After each change, shows the new prompt. Mark can make more changes before step 5.
 5. On quit, if the answers changed: shows the diff of `zsh/oh-my-posh.json`, and asks `Write zsh/oh-my-posh.json and the answers? [y/N]`. It copies the two files to `<file>.bak` first.
-6. After a write, prints `git diff --stat` for the two files, and the next commands: `./setup.sh configs` and `exec zsh`. See Q2.
+6. After a write, prints `git diff --stat` for the two files, and the next commands: `./setup.sh configs` and `exec zsh`. It does not run them.
 
 Output follows the style of `lib/output.sh`: the same section headers, rows, notes, and warnings. The tool cannot source the shell file, so it has small Python functions that print the same format.
 
@@ -117,7 +117,7 @@ Shell startup does not run the tool. `setup.sh` stays on bash 3.2. It only start
 
 ## Plan
 
-### Phase 1: the tool (proposed)
+### Phase 1: the tool (accepted)
 
 1. [ ] Move the picker and the test shell to `tools/`. Add the answers file with Mark's answers (`frame=left`), and the header key. Add `--repo`, `--check`, and `--print`. Files: `tools/prompt.py`, `tools/prompt-shell.sh`, `zsh/oh-my-posh.answers.json`, `zsh/oh-my-posh.json`. Not: `lib/`, `setup.sh`. Done when: `python3 -I tools/prompt.py --check` exits 0, and the only change in `zsh/oh-my-posh.json` is the header key.
 2. [ ] Add the menu, "Change one choice", the hand-edit check, the backup, and `--set`. Files: `tools/prompt.py`. Done when: a test changes `time` with `--set`, answers `y`, and the two files in the temp repo change. A second test edits the JSON by hand and checks that the tool quits with no write.
@@ -125,22 +125,8 @@ Shell startup does not run the tool. `setup.sh` stays on bash 3.2. It only start
 4. [ ] Tests: a new `tests/prompt_test.sh` with `tests/lib.sh`, `need python3`. Cover `--check`, `--print`, `--set`, the hand-edit check, the backup, and the doctor warning. CI: add the new test file, `python3 -m py_compile tools/prompt.py`, and a run of the tests with `/usr/bin/python3` on the macOS runner. Command: `tests/prompt_test.sh`.
 5. [ ] Documents: README.md (the Prompt section, the commands, the Layout table), AGENTS.md (the commands table, and a rule: change the prompt with the tool, not by hand), the prompt research (section 8 links to `tools/`), decisions.md (the answers file is the source of the prompt), `planning/README.md`.
 
-## Open questions
-
-- Q1: What does the theme gallery do? A theme cannot be written as answers. Options:
-  A. Browse only. Show the themes, write nothing.
-  B. Write the theme to `zsh/oh-my-posh.json` and delete the answers file. The tool can then not edit the prompt until Mark builds one again.
-  C. Remove the gallery.
-  Recommendation: A. It keeps one source for the prompt, and the gallery still gives ideas.
-- Q2: After a write, does the tool run the configs step? Options:
-  A. Print `./setup.sh configs` and `exec zsh`. Mark runs them.
-  B. Ask, then run `./setup.sh configs` (which asks again).
-  Recommendation: A. The tool changes only repo files, and setup stays the one place that changes the machine.
-- Q3: Does CI fail when the config and the answers do not match? Options:
-  A. Yes. A test runs `--check`. A hand edit must go into the tool.
-  B. No. Only doctor warns.
-  Recommendation: A. It keeps the answers file the true source, and an agent cannot edit the JSON by mistake.
-
 ## Decisions
 
-None yet.
+- 2026-12-27: The theme gallery is for browsing only. It writes nothing, so the answers file stays the one source of the prompt. (Mark, Q1)
+- 2026-12-27: After a write, the tool prints `./setup.sh configs` and `exec zsh`. It does not run them. Setup stays the one place that changes the machine. (Mark, Q2)
+- 2026-12-27: CI fails when `zsh/oh-my-posh.json` does not match the answers. A test runs `--check`. (Mark, Q3)
