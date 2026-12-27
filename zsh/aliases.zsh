@@ -19,7 +19,7 @@ alias rebase="git fetch upstream && (git rebase upstream/main || git rebase upst
 alias amend="git add -u && git commit --amend && git push --force-with-lease"
 
 # rebase --continue
-alias continue="git add -u && git rebase --continue"
+alias rcontinue="git add -u && git rebase --continue"
 
 # Update language toolchains. Edit to match what is installed.
 # alias dev-update="rustup update; uv self update; npm update; pi update && pi update --extensions"

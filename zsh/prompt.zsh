@@ -18,4 +18,12 @@ _mbc_jobs() {
 autoload -Uz add-zsh-hook
 add-zsh-hook precmd _mbc_jobs
 
-eval "$(oh-my-posh init zsh --config "$MBC_DIR/zsh/oh-my-posh.json")"
+# Parse the init with no aliases. An alias such as `continue` changes the code
+# of the oh-my-posh functions.
+if [[ -o aliases ]]; then
+  unsetopt aliases
+  eval "$(oh-my-posh init zsh --config "$MBC_DIR/zsh/oh-my-posh.json")"
+  setopt aliases
+else
+  eval "$(oh-my-posh init zsh --config "$MBC_DIR/zsh/oh-my-posh.json")"
+fi

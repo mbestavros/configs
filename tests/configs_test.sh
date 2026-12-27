@@ -294,6 +294,30 @@ test_real_oh_my_posh_reads_the_config() {
   teardown
 }
 
+test_aliases_do_not_replace_shell_words() {
+  setup
+  need zsh || { teardown; return; }
+  out=$(zsh -fc 'source "$1"; for a in ${(k)aliases}; do w=$(zsh -fc "whence -w -- ${(q)a}"); [[ $w == *": builtin" || $w == *": reserved" ]] && print -r -- $w; done' zsh "$REPO_DIR/zsh/aliases.zsh")
+  check '[ -z "$out" ]' "an alias has the name of a shell builtin or reserved word: $out"
+  teardown
+}
+
+test_real_oh_my_posh_ignores_aliases() {
+  setup
+  need zsh oh-my-posh git || { teardown; return; }
+  run --modules zsh --set GREETING=0
+  printf 'alias continue=mbc_alias_leak\n' > "$HOME/.zshrc.local"
+  mkdir "$T/repo" && git -C "$T/repo" init -q && printf 'a\n' > "$T/repo/f"
+  git -C "$T/repo" add f && git -C "$T/repo" -c user.name=t -c user.email=t@t commit -qm init
+  printf 'b\n' > "$T/repo/f"
+  out=$(cd "$T/repo" && zsh -d -ic 'for f in ${(k)functions}; do [[ $functions[$f] == *mbc_alias_leak* ]] && print -r -- "leak in $f"; done
+for f in $precmd_functions; do $f; done; print -r -- "prompt=${#PROMPT}"' 2>&1)
+  check '! printf "%s\n" "$out" | grep -q mbc_alias_leak' "an alias changed the oh-my-posh code: $out"
+  check 'printf "%s\n" "$out" | grep -q "^prompt=[1-9]"' "oh-my-posh drew no prompt: $out"
+  check 'git -C "$T/repo" diff --cached --quiet' "the prompt staged a change"
+  teardown
+}
+
 test_ssh_agent_conflict_is_skipped() {
   setup
   printf 'eval "$(ssh-agent -s)"\n' >> "$HOME/.zshrc"
