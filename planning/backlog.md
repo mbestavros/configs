@@ -5,11 +5,12 @@ waits for him.
 
 ## Needs Mark
 
-- Review [0003](proposals/0003-brewfile.md#open-questions): Q1 to Q8.
-  Q1 needs `brew bundle dump` from each Mac. Q5 to Q8 come from the
-  [research](research/2026-12-26-provisioning.md).
-- Review the [prompt study](research/2026-12-26-prompt.md#open-questions-for-mark):
-  Q1 to Q3. It changes the answer to 0003 Q8.
+- Review [0003](proposals/0003-brewfile.md#open-questions): Q1 to Q9.
+  Q1 needs `brew bundle dump` from each Mac. Q5 to Q7 come from the
+  [provisioning research](research/2026-12-26-provisioning.md). Q8 comes
+  from the [prompt study](research/2026-12-26-prompt.md#open-questions-for-mark),
+  Q1 to Q3. Before Q8, check the git aliases in the shell history of the
+  other machines.
 
 ## Ready
 
