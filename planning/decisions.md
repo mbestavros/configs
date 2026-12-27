@@ -28,7 +28,9 @@ propose an idea.
   does not find enough (Mark).
 - 2026-12-26: Setup does not download and run scripts. It installs from
   package managers with lists in the repo, from Apple's installers, and
-  from packages with a checked signature (Mark).
+  from packages with a checked signature. Mark may run an official install
+  script by hand, as a step before setup. Setup never runs it, and the
+  repo does not keep a copy of it (Mark).
 - 2026-12-26: Mark clones the repo by hand. There is no `curl | bash`
   install (Mark).
 
