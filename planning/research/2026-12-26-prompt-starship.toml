@@ -1,4 +1,4 @@
-# Draft for planning/research/2026-12-26-starship.md. Not installed.
+# Draft for planning/research/2026-12-26-prompt.md. Not installed.
 # It follows the p10k "rainbow" layout in ~/.p10k.zsh. Colors are 256-color palette numbers, as in p10k.
 
 "$schema" = "https://starship.rs/config-schema.json"
