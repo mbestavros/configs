@@ -1,9 +1,11 @@
+> Archived 2026-12-27. Not current. Current state: [decisions.md](../../decisions.md) and the repo [README.md](../../../README.md).
+
 # 0003: Packages, prerequisites, and the zsh stack
 
-Status: in-progress (2026-12-27). Read when: you change the package lists, the `packages` step or the prerequisite check of the setup, the zsh prompt, or set up a new Mac or Fedora machine.
-Context: the guided setup in the repo [README.md](../../README.md) and [decisions.md](../decisions.md#setup).
-Research: [2026-12-26-provisioning.md](../research/2026-12-26-provisioning.md): the bootstrap, the zsh stack, and other provisioning tools. [2026-12-26-prompt.md](../research/2026-12-26-prompt.md): a replacement for powerlevel10k, and Mark's prompt (section 8).
-History: [0004](../archive/proposals/0004-guided-setup.md).
+Status: done (2026-12-27). Read when: you change the package lists, the `packages` step or the prerequisite check of the setup, the zsh prompt, or set up a new Mac or Fedora machine.
+Context: the guided setup in the repo [README.md](../../../README.md) and [decisions.md](../../decisions.md#setup).
+Research: [2026-12-26-provisioning.md](../../research/2026-12-26-provisioning.md): the bootstrap, the zsh stack, and other provisioning tools. [2026-12-26-prompt.md](../../research/2026-12-26-prompt.md): a replacement for powerlevel10k, and Mark's prompt (section 8).
+History: [0004](0004-guided-setup.md).
 
 ## Problem
 
@@ -11,7 +13,7 @@ On a new Mac, the tools that the configs expect must be installed by hand: tmux,
 
 Before any package installs, a new Mac also needs the Command Line Tools (for git) and Homebrew. No step or document covers them. Nothing in the repo puts Homebrew on `PATH`.
 
-On this Mac, oh-my-zsh and powerlevel10k are git clones outside the repo and outside Homebrew. powerlevel10k has limited support. Neither has a current package on Fedora. See the [research](../research/2026-12-26-provisioning.md).
+On this Mac, oh-my-zsh and powerlevel10k are git clones outside the repo and outside Homebrew. powerlevel10k has limited support. Neither has a current package on Fedora. See the [research](../../research/2026-12-26-provisioning.md).
 
 ## Goals
 
@@ -53,7 +55,7 @@ Some tools come only from an official installer or script. Mark installs them by
 - A `Brewfile` at the repo root, grouped by purpose: shell, editors, terminal, apps.
 - A per-machine file, `~/.Brewfile.local`, for extra packages. The check uses both files.
 - Groups: setup asks which Brewfile groups to use and saves them in `install.conf` as `BREW_GROUPS`. The Brewfile reads them from `HOMEBREW_MBC_GROUPS`, because Homebrew passes only `HOMEBREW_*` variables to a Brewfile (**Measured**, 2026-12-27). Groups: `core` (always) and `desktop` (Ghostty and a Nerd Font) (Q4).
-- A Fedora list in `packages/fedora.txt`, one package on each line (Q9). The step shows `sudo dnf install` with the missing packages. It does not install (decision of 2026-12-26 in [decisions.md](../decisions.md#setup)).
+- A Fedora list in `packages/fedora.txt`, one package on each line (Q9). The step shows `sudo dnf install` with the missing packages. It does not install (decision of 2026-12-26 in [decisions.md](../../decisions.md#setup)).
 - `setup.sh` gets a `packages` step, first in the step order, after the prerequisite check. It has the same four functions as the other steps (`check_`, `plan_`, `details_`, `apply_`; see AGENTS.md).
 - Check: `brew bundle check` finds no missing package, or `rpm -q` finds each Fedora package. Doctor shows the same list.
 - After Mark says yes, the step runs `brew bundle install`. Installs are slow, need a network, and can ask for a password, so the step shows the full list first.
@@ -77,7 +79,7 @@ What oh-my-zsh gives on this Mac, measured on 2026-12-26 with a diff of the shel
 | Other options | `interactive_comments`, `long_list_jobs`, no flow control (Ctrl+S) | Yes |
 | Colors | `ls -G` (macOS), `grep --color=auto` | Yes. `ls --color=auto` on Linux. |
 | `git` plugin | 195 git aliases (`gst`, `gco`, ...) | No. None was used in the 1,549 lines of `~/.zsh_history` on this Mac. `ls` (43) and `grep` (20) were the only oh-my-zsh aliases used. |
-| Theme | powerlevel10k | oh-my-posh, with [Mark's prompt](../research/2026-12-27-prompt-omp.json) |
+| Theme | powerlevel10k | oh-my-posh, with [Mark's prompt](../../research/2026-12-27-prompt-omp.json) |
 
 - A new file, `zsh/options.zsh`, holds the settings above. `init.zsh` sources it before `plugins.zsh`.
 - The prompt: a new setting, `PROMPT_THEME`, default `oh-my-posh`. `PROMPT_THEME=none` turns it off. If the setting is on, `oh-my-posh` is installed, and `~/.zshrc` did not load another theme, the zsh module runs `oh-my-posh init zsh` with the repo config. A `precmd` hook exports `MBC_JOBS` when jobs exist.
@@ -129,22 +131,21 @@ Measured on 2026-12-26 with `brew leaves --installed-on-request` and `brew list 
 3. [x] Add the `packages` step to `setup.sh`, first in `STEPS`, with the `BREW_GROUPS` setting. Files: `setup.sh`, `lib/configs.sh` (the setting). Done when: doctor lists a missing package, setup runs `brew bundle install` only after a yes, and on Fedora shows the `dnf` command.
 4. [x] Tests: a fake `brew` and a fake `rpm` on `PATH`. Command: `tests/setup_test.sh`.
 5. [x] `zsh/options.zsh` with the settings in the table above, and Homebrew on `PATH` (Q6). Files: `zsh/options.zsh`, `zsh/init.zsh`, `zsh/os/darwin.zsh`. Tests: `tests/configs_test.sh` checks the options, the key bindings, and `PATH` in `zsh -i`.
-6. [x] The prompt in the zsh module, with the `PROMPT_THEME` setting. Copy [Mark's prompt](../research/2026-12-27-prompt-omp.json) into the repo. Files: `zsh/init.zsh`, the oh-my-posh config, `lib/configs.sh` (the setting; copy and validate the config). Tests: render with a fake `oh-my-posh`, and skip when another theme is loaded. CI installs oh-my-posh.
+6. [x] The prompt in the zsh module, with the `PROMPT_THEME` setting. Copy [Mark's prompt](../../research/2026-12-27-prompt-omp.json) into the repo. Files: `zsh/init.zsh`, the oh-my-posh config, `lib/configs.sh` (the setting; copy and validate the config). Tests: render with a fake `oh-my-posh`, and skip when another theme is loaded. CI installs oh-my-posh.
 7. [x] The `LOGIN_SHELL` setting in the `shell` step. Files: `setup.sh`, `lib/configs.sh`. Tests: with a fake `chsh`, the step uses `/bin/zsh` when a Homebrew zsh is first on `PATH`.
-8. [ ] Documents: README.md (the New machine table, the prerequisites, the Fedora list, the removal of oh-my-zsh), install.conf.example (`BREW_GROUPS`, `PROMPT_THEME`, `LOGIN_SHELL`), AGENTS.md (the prerequisite table).
+8. [x] Documents: README.md (the New machine table, the prerequisites, the Fedora list, the removal of oh-my-zsh), install.conf.example (`BREW_GROUPS`, `PROMPT_THEME`, `LOGIN_SHELL`), AGENTS.md (the prerequisite table).
 
 ## Decisions
 
 - 2026-12-27: Accepted. (Mark)
-- 2026-12-27: Q1. The shared Brewfile has tmux, vim, zsh, zsh-autosuggestions, zsh-syntax-highlighting, gh, oh-my-posh, and node. Firefox and Claude Code are not shared, because they are not part of the core development setup. Plan step 2 checks the other Macs before the list is final. (Mark)
-- 2026-12-27: Q1, changed. This Mac is Mark's only development Mac, so its dump is enough. The Brewfile has only the packages for a comfortable terminal: node is not in it. The Homebrew zsh is in `core`. Ghostty and the Nerd Font are in the `desktop` group. (Mark)
+- 2026-12-27: Q1. This Mac is Mark's only development Mac, so its dump is enough. The Brewfile has only the packages for a comfortable terminal: zsh, zsh-autosuggestions, zsh-syntax-highlighting, oh-my-posh, tmux, vim, and gh in `core`, and Ghostty and the Nerd Font in `desktop`. Firefox, Claude Code, and node are not in it. (Mark)
 - 2026-12-27: Q2. Keep the zsh plugin check of the `configs` step next to the Brewfile check. (Mark)
 - 2026-12-27: Q3. `update` only upgrades. It does not run `brew bundle install`. (Mark)
 - 2026-12-27: Q4. Setup asks which Brewfile groups to use and saves them in `install.conf`. (Mark)
 - 2026-12-27: Q5. The Command Line Tools and Homebrew are prerequisites. Mark installs them from the official pages. Setup only checks. (Mark)
 - 2026-12-27: Q6. The zsh module puts Homebrew on `PATH` from the known prefixes, with no process. (Mark)
 - 2026-12-27: Q7. A `LOGIN_SHELL` setting, default `/bin/zsh`. (Mark)
-- 2026-12-27: Q8. Remove oh-my-zsh and powerlevel10k. Use `zsh/options.zsh` and oh-my-posh with [Mark's prompt](../research/2026-12-27-prompt-omp.json). Check the git aliases in the history of each machine before the removal. (Mark)
+- 2026-12-27: Q8. Remove oh-my-zsh and powerlevel10k. Use `zsh/options.zsh` and oh-my-posh with [Mark's prompt](../../research/2026-12-27-prompt-omp.json). Check the git aliases in the history of each machine before the removal. (Mark)
 - 2026-12-27: Q9. The Fedora list is `packages/fedora.txt`. (Mark)
 - 2026-12-27: Prompt study Q2. On Fedora, Mark installs oh-my-posh with the official script, before setup. (Mark)
 - 2026-12-27: Prompt study Q3. A `PROMPT_THEME` setting, default on. (Mark)

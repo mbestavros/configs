@@ -3,6 +3,16 @@
 
 ## New machine
 
+First, install these tools by hand from their official pages. Setup checks them, shows the page of each missing tool, and skips the steps that need it. It never runs an installer.
+
+| System | Tool | Install | Needed for |
+|---|---|---|---|
+| macOS | Command Line Tools | `xcode-select --install` | git, Homebrew |
+| macOS | Homebrew | [brew.sh](https://brew.sh) | The `packages` step |
+| Fedora | oh-my-posh (optional) | [ohmyposh.dev Linux install](https://ohmyposh.dev/docs/installation/linux). The Fedora package is too old. | The prompt |
+
+Then clone the repo and run setup:
+
 ```sh
 git clone https://github.com/mbestavros/configs.git
 cd configs
@@ -13,7 +23,8 @@ cd configs
 
 | Step | Done when | Change, after you say yes |
 |---|---|---|
-| `shell` | zsh is the login shell | `chsh -s` to zsh. If zsh is not in `/etc/shells`, it first asks again before it adds zsh with `sudo`. |
+| `packages` | Each package in the lists is installed (see Packages) | macOS: `brew bundle install`. Fedora: shows the `sudo dnf install` command for you to run. |
+| `shell` | `LOGIN_SHELL` (default `/bin/zsh`) is the login shell | `chsh -s`. If the shell is not in `/etc/shells`, it first asks again before it adds the shell with `sudo`. |
 | `configs` | The installed configs match the clone | Install the config modules (see Install) |
 | `git` | `user.name` and `user.email` are set | Asks for each value and writes it with `git config --global` |
 | `ssh` | The key at `SSH_KEY` exists | `ssh-keygen -t ed25519`. Shows the public key for you to add to GitHub. |
@@ -45,7 +56,7 @@ A step that is done prints one line. A step that needs action shows its state an
 ./setup.sh doctor          # add --diff to see the exact lines
 ```
 
-`doctor` changes nothing. It shows the commit that is installed, each installed file that is out of date, and each dotfile block that would change. Then it checks the login shell, the git name and email, the SSH key, and the GitHub login. It exits 0 when each step is done and 1 when a step needs action.
+`doctor` changes nothing. It shows the commit that is installed, each installed file that is out of date, and each dotfile block that would change. Then it checks the prerequisites, the packages, the login shell, the git name and email, the SSH key, and the GitHub login. It exits 0 when each step is done and 1 when a step needs action or a required tool is missing.
 
 To see what other settings would change, give them to doctor, for example `./setup.sh doctor --modules "zsh git vim tmux"`.
 
@@ -63,9 +74,38 @@ Default modules: `zsh git vim`. Opt-in modules: `tmux ssh ssh-agent ghostty zed 
 
 `setup.sh` saves the settings it used to `~/.config/mbconfigs/install.conf` and uses them on the next run. See `install.conf.example` for all settings, including the dotfile and app config paths.
 
+## Packages
+
+The `packages` step installs only what a comfortable terminal needs. Put the other packages of a machine in `~/.Brewfile.local`.
+
+- macOS: [Brewfile](Brewfile). The `core` group is always on: zsh, the zsh plugins, oh-my-posh, tmux, vim, and gh. The `desktop` group adds Ghostty and a Nerd Font, for a Mac with a display. Setup asks once about the groups and saves the answer in `BREW_GROUPS`.
+- Fedora: [packages/fedora.txt](packages/fedora.txt). Setup shows the `sudo dnf install` command for the missing packages. It does not install them.
+- `update` (in `zsh/os/darwin.zsh`) only upgrades. To install new entries in the Brewfile, run `./setup.sh packages`.
+
+## zsh shell
+
+The zsh module sets the shell options, the completion, and the key bindings in `zsh/options.zsh`. These replace the parts of oh-my-zsh that are in use: history, a completion menu with case-insensitive matching, Up and Down to search the history by prefix, Ctrl+Left and Ctrl+Right by word, Ctrl+X Ctrl+E to edit the line in `$EDITOR`, `auto_cd`, and colors for `ls` and `grep`. They are safe to load after oh-my-zsh.
+
+On macOS, the module also puts Homebrew on `PATH`, as `brew shellenv` does, but with no process.
+
+### Prompt
+
+The zsh module loads [oh-my-posh](https://ohmyposh.dev) with `zsh/oh-my-posh.json` when oh-my-posh is installed. The design of the prompt is in `planning/research/2026-12-26-prompt.md`.
+
+- Set `PROMPT_THEME=none` in `install.conf` to turn it off.
+- If `~/.zshrc` or `~/.zshrc.local` loads another prompt (powerlevel10k, an oh-my-zsh theme, starship, or oh-my-posh), the module does not load its own.
+- The prompt uses Nerd Font glyphs. The font must be in the terminal that shows the prompt: over SSH, on the client, not on the server. Ghostty has the glyphs built in.
+
+### Remove oh-my-zsh and powerlevel10k
+
+1. Check that you do not use the git aliases of oh-my-zsh: `grep -cE '^(: [0-9]+:0;)?g[a-z]{1,4}( |$)' ~/.zsh_history`. Look at the matches if the count is not 0.
+2. In `~/.zshrc`, delete the lines for oh-my-zsh (`export ZSH=`, `ZSH_THEME=`, `plugins=(...)`, `source $ZSH/oh-my-zsh.sh`) and for powerlevel10k (the instant prompt block and `source ~/.p10k.zsh`). Keep the mbconfigs block.
+3. Open a new shell and check the prompt and the keys.
+4. Delete `~/.oh-my-zsh` and `~/.p10k.zsh`.
+
 ## zsh plugins
 
-The zsh module loads [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions) and [zsh-syntax-highlighting](https://github.com/zsh-users/zsh-syntax-highlighting) if they are installed. Install them with your package manager. `./setup.sh configs` tells you which ones are missing and gives the command.
+The `packages` step installs the plugins on macOS. The zsh module loads [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions) and [zsh-syntax-highlighting](https://github.com/zsh-users/zsh-syntax-highlighting) if they are installed. Install them with your package manager. `./setup.sh configs` tells you which ones are missing and gives the command.
 
 | System | Command |
 |---|---|
@@ -95,7 +135,7 @@ The `skills` module makes the skills in `skills/` available to coding agents. Ea
 
 | Directory | Contents | Loaded from |
 |---|---|---|
-| `zsh/` | Aliases, PATH, OS-specific settings, greeting, shared ssh-agent | `~/.zshrc` (bottom) |
+| `zsh/` | Options and keys, aliases, PATH, OS-specific settings, the prompt, greeting, shared ssh-agent | `~/.zshrc` (bottom) |
 | `git/` | Shared settings and SSH push for GitHub | `~/.gitconfig` (top) |
 | `vim/` | Editor settings | `~/.vimrc` (top) |
 | `tmux/` | Mouse, clipboard over SSH, key bindings, status bar with a spacer line | `~/.tmux.conf` (top) |
@@ -103,6 +143,8 @@ The `skills` module makes the skills in `skills/` available to coding agents. Ea
 | `apps/` | App configs. `ghostty`, `zed`, and `vscode` install with the installer. The rest install by hand. | See each directory |
 | `skills/` | Agent skills (see Agent skills) | Symlinks in each `SKILL_DIRS` folder |
 | `themes/` | Terminal color schemes | By hand |
+| `Brewfile` | The Homebrew packages (see Packages) | `./setup.sh packages` |
+| `packages/` | The Fedora package list | `./setup.sh packages` |
 | `lib/` | The config engine and the output functions of `setup.sh` | Not installed |
 | `planning/` | Planned features and designs (see `planning/README.md`) | Not installed |
 
@@ -112,7 +154,7 @@ Put settings for one machine in `~/.zshrc.local`. See `zsh/zshrc.local.example`.
 
 ```sh
 tests/configs_test.sh                       # skips a test when a tool is missing
-tests/setup_test.sh                         # doctor, with fake dscl, getent, and gh
+tests/setup_test.sh                         # setup and doctor, with fakes for chsh, brew, gh, and others
 MBC_REQUIRE_ALL=1 tests/configs_test.sh     # fails instead of skips
 MBC_TEST_BASH=/bin/bash tests/configs_test.sh   # runs setup.sh with macOS bash 3.2
 shellcheck setup.sh lib/*.sh tests/*.sh

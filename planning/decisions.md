@@ -33,13 +33,42 @@ propose an idea.
   repo does not keep a copy of it (Mark).
 - 2026-12-26: Mark clones the repo by hand. There is no `curl | bash`
   install (Mark).
+- 2026-12-27: Prerequisites are tools that Mark installs by hand from the
+  official page: the Command Line Tools and Homebrew on macOS, and
+  oh-my-posh on Fedora (the official script; the Fedora package is too
+  old). Setup and doctor check them first, link to the page, and skip the
+  steps that need a missing required tool (Mark).
+- 2026-12-27: The `packages` step installs only what a comfortable
+  terminal needs. The lists are the `Brewfile` (groups `core` and
+  `desktop`) and `packages/fedora.txt`. Each machine adds its own packages
+  in `~/.Brewfile.local`. Setup asks once about the groups and saves them
+  in `BREW_GROUPS`. Firefox, Claude Code, and node are not in the lists
+  (Mark).
+- 2026-12-27: `update` in `zsh/os/darwin.zsh` only upgrades. New entries in
+  the Brewfile install through setup, after a question (Mark).
+- 2026-12-27: The `configs` step keeps its zsh plugin check next to the
+  `packages` check (Mark).
+- 2026-12-27: The `shell` step uses `LOGIN_SHELL`, default `/bin/zsh`. A
+  broken Homebrew zsh must not stop SSH logins on the headless Mac (Mark).
 
-History: [0004](archive/proposals/0004-guided-setup.md).
+History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposals/0003-brewfile.md).
 
 ## Installer
 
 - 2026-12-26: The skills module links each skill into each `SKILL_DIRS`
   folder. Skills use only the portable Agent Skills format (Mark).
+
+## zsh module
+
+- 2026-12-27: `zsh/options.zsh` replaces oh-my-zsh, and oh-my-posh
+  replaces powerlevel10k. Mark removes oh-my-zsh from a machine after he
+  checks its history for the git aliases. The prompt is the one Mark chose
+  in the [prompt study](research/2026-12-26-prompt.md), section 8.
+  Starship is the fallback (Mark).
+- 2026-12-27: `PROMPT_THEME`, default `oh-my-posh`, turns the prompt on.
+  The module skips it when `~/.zshrc` loaded another prompt (Mark).
+- 2026-12-27: On macOS, the zsh module puts Homebrew on `PATH` from the
+  known prefixes, with no process. It does not use `brew shellenv` (Mark).
 
 ## tmux module
 

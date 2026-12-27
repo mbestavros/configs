@@ -5,8 +5,11 @@ waits for him.
 
 ## Needs Mark
 
-- Before oh-my-zsh is removed from a machine, check the git aliases in its
-  shell history ([0003](proposals/0003-brewfile.md#decisions), Q8).
+- Push the 0003 commits and check that CI passes. CI now installs
+  oh-my-posh on both runners, and nothing tested that on a runner.
+- Remove oh-my-zsh and powerlevel10k from each machine. Check the git
+  aliases in its shell history first. The steps are in the repo README,
+  "Remove oh-my-zsh and powerlevel10k".
 
 ## Ready
 

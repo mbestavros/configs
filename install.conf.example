@@ -21,8 +21,20 @@ MBC_DIR="$HOME/.config/mbconfigs"
 #   skills     Link the agent skills in skills/ into each SKILL_DIRS folder
 MODULES="zsh git vim"
 
+# packages: the Brewfile groups on macOS. core is always on. desktop adds
+# Ghostty and a Nerd Font. Empty: setup asks once and saves the answer.
+BREW_GROUPS=""
+
+# shell: the login shell. A Homebrew zsh can stop logins if an upgrade breaks
+# it, so the default is the system zsh.
+LOGIN_SHELL="/bin/zsh"
+
 # zsh: print a greeting in new shells (1 or 0).
 GREETING=1
+
+# zsh: the prompt (oh-my-posh or none). oh-my-posh loads only when it is
+# installed and ~/.zshrc did not load another prompt.
+PROMPT_THEME=oh-my-posh
 
 # git: push to GitHub over SSH. Fetch and clone stay on HTTPS (1 or 0).
 GIT_SSH_PUSH=1
@@ -55,5 +67,5 @@ SKILL_DIRS="$HOME/.claude/skills"
 
 # setup.sh: the steps to skip. "skip always" at a setup question adds the
 # step here. Doctor shows these steps as skipped, not as problems.
-#   shell configs git ssh github
+#   packages shell configs git ssh github
 SKIP_STEPS=""

@@ -23,9 +23,7 @@ and [AGENTS.md](../AGENTS.md) describe the layout and the installer.
 
 Open proposals only.
 
-| ID | Title | Status |
-|---|---|---|
-| [0003](proposals/0003-brewfile.md) | Packages, prerequisites, and the zsh stack | in-progress |
+None.
 
 ## Local rules
 

@@ -11,8 +11,8 @@ configs holds Mark's settings for his everyday tools. The goal is one setup path
 3. The script guides Mark through the setup of each core tool.
 4. At the end, the machine is comfortable and works for daily use.
 
-Built now: `./setup.sh` guides Mark through the steps `shell`, `configs`, `git`, `ssh`, and `github`, and `./setup.sh doctor` checks them (see the repo [README.md](../README.md)). The `packages` step is in [0003](proposals/0003-brewfile.md).
-History: [0004](archive/proposals/0004-guided-setup.md).
+Built now: `./setup.sh` checks the prerequisites, then guides Mark through the steps `packages`, `shell`, `configs`, `git`, `ssh`, and `github`. `./setup.sh doctor` checks them (see the repo [README.md](../README.md)).
+History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposals/0003-brewfile.md).
 
 ## Goals
 

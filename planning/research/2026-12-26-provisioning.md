@@ -1,6 +1,7 @@
 # Provisioning a new machine: tools, bootstrap, and the zsh stack
 
-Status: current. Read when: you plan the `packages` step ([0003](../proposals/0003-brewfile.md)), you change how setup installs software, or you consider a replacement for `setup.sh`.
+Status: current. Read when: you change the `packages` step or the prerequisite check, you change how setup installs software, or you consider a replacement for `setup.sh`.
+History: [0003](../archive/proposals/0003-brewfile.md).
 
 Labels: **Measured** = read on this Mac on 2026-12-26 with the command shown. **Source** = a web page, read on 2026-12-26. **Not tested** = a claim that nobody checked here.
 
