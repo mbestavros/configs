@@ -8,8 +8,9 @@ REPO_DIR=$(cd "$(dirname "$0")" && pwd -P)
 . "$REPO_DIR/lib/output.sh"
 
 STEPS="shell configs git ssh github"
-# The tests use another file.
+# The tests use another file and other folders.
 SHELLS_FILE=${MBC_SHELLS_FILE:-/etc/shells}
+TOOL_DIRS=${MBC_TOOL_DIRS:-/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/bin}
 
 usage() {
   cat <<'EOF'
@@ -18,6 +19,9 @@ Usage: ./setup.sh [STEP...] [options]
        ./setup.sh uninstall [options]
 
 With no step, run each step in order: shell configs git ssh github.
+First, setup checks the tools that you install by hand: the Command Line
+Tools and Homebrew on macOS, and oh-my-posh on Linux. For each missing tool,
+it shows the install page, and skips the steps that need it.
 A step that is done prints one line. A step that needs action shows its
 state and the commands, then asks:
   [Y]es  [n]o  [s]kip always  [d]etails  [q]uit
@@ -126,6 +130,96 @@ load_settings() {
   local settings
   settings=$(engine settings) || exit 1
   eval "$(printf '%s\n' "$settings" | grep -E '^(SSH_KEY|SKIP_STEPS)=')"
+}
+
+# ---Prerequisites---
+# Tools that Mark installs by hand before setup. Setup checks them and shows
+# the install page. It never runs an installer.
+
+prereqs() {
+  case $(uname -s) in
+    Darwin) printf 'clt brew' ;;
+    *) printf 'oh-my-posh' ;;
+  esac
+}
+
+# prereq_info NAME: set P_LABEL, P_KIND (required or optional), P_STEPS (the
+# steps that need it), and P_PAGE.
+prereq_info() {
+  case $1 in
+    clt) P_LABEL="Command Line Tools" P_KIND=required P_STEPS="packages git"
+         P_PAGE="xcode-select --install (https://developer.apple.com/xcode/resources/)" ;;
+    brew) P_LABEL=Homebrew P_KIND=required P_STEPS=packages P_PAGE="https://brew.sh" ;;
+    oh-my-posh) P_LABEL=oh-my-posh P_KIND=optional P_STEPS=""
+                P_PAGE="https://ohmyposh.dev/docs/installation/linux" ;;
+  esac
+}
+
+# find_tool NAME: print the path of NAME, on PATH or in TOOL_DIRS. A tool that
+# was just installed may not be on PATH in this shell.
+find_tool() {
+  local d IFS=:
+  command -v "$1" 2>/dev/null && return 0
+  for d in $TOOL_DIRS; do
+    [ -n "$d" ] && [ -x "$d/$1" ] && { printf '%s\n' "$d/$1"; return 0; }
+  done
+  return 1
+}
+
+# prereq_found NAME: set P_WHERE, and return 0 when NAME is installed.
+prereq_found() {
+  case $1 in
+    clt) P_WHERE=$(xcode-select -p 2>/dev/null) && [ -d "$P_WHERE" ] ;;
+    *) P_WHERE=$(find_tool "$1") ;;
+  esac
+}
+
+# check_prereqs all|missing: a row for each tool, or for each missing tool.
+# Set MISSING (the count of missing required tools) and BLOCKED (step:label
+# pairs). A tool outside PATH goes on PATH, so that the steps can use it.
+MISSING=0 BLOCKED=""
+check_prereqs() {
+  local name step skips
+  MISSING=0 BLOCKED=""
+  section "Prerequisites"
+  for name in $(prereqs); do
+    prereq_info "$name"
+    if prereq_found "$name"; then
+      case $P_WHERE in
+        */*) if [ "$(command -v "$name" 2>/dev/null)" != "$P_WHERE" ] && [ "$name" != clt ]; then
+               PATH="$(dirname "$P_WHERE"):$PATH"
+               [ "$1" = missing ] || row "$P_LABEL" "installed at $(short "$P_WHERE"), not on PATH. Open a new shell."
+               continue
+             fi ;;
+      esac
+      [ "$1" = missing ] || row "$P_LABEL" "installed"
+      continue
+    fi
+    skips=""
+    for step in $P_STEPS; do
+      in_list "$step" "$STEPS" || continue
+      skips="${skips:+$skips }$step"
+      BLOCKED="$BLOCKED $step:$name"
+    done
+    if [ "$P_KIND" = required ]; then
+      MISSING=$((MISSING + 1))
+      row "$P_LABEL" "missing. Install: $P_PAGE"
+      [ -z "$skips" ] || row "" "Until then, setup skips: $skips"
+      manual "Install $P_LABEL: $P_PAGE. Then run ./setup.sh again."
+    else
+      row "$P_LABEL" "missing (optional). Install: $P_PAGE"
+    fi
+  done
+}
+
+# blocked_by STEP: print the label of the missing tool that STEP needs.
+blocked_by() {
+  local pair
+  for pair in $BLOCKED; do
+    [ "${pair%%:*}" = "$1" ] || continue
+    prereq_info "${pair#*:}"; printf '%s' "$P_LABEL"; return 0
+  done
+  return 1
 }
 
 # ---Steps---
@@ -265,8 +359,10 @@ apply_github() { gh auth login; }
 
 # run_check STEP: set STATUS and RC. RC 3 is a skip that Mark saved.
 run_check() {
+  local tool
   RC=0
   if in_list "$1" "$SKIP_STEPS"; then STATUS="saved in SKIP_STEPS"; RC=3; return 0; fi
+  if tool=$(blocked_by "$1"); then STATUS="needs $tool (see Prerequisites)"; RC=2; return 0; fi
   "check_$1" || RC=$?
 }
 
@@ -274,6 +370,7 @@ doctor() {
   local step need=0
   load_settings
   CONFIGS_RC=0; engine check || CONFIGS_RC=$?
+  check_prereqs all
   section "Steps"
   for step in $STEPS; do
     run_check "$step"
@@ -283,9 +380,16 @@ doctor() {
       *) row "$step" "needs action: $STATUS"; need=$((need + 1)) ;;
     esac
   done
+  print_warnings
   printf '\n'
-  if [ "$need" = 0 ]; then printf 'Each step is done.\n'; exit 0; fi
-  if [ "$need" = 1 ]; then printf '1 step needs action.\n'
+  case $MISSING in
+    0) ;;
+    1) printf '1 prerequisite is missing.\n' ;;
+    *) printf '%s prerequisites are missing.\n' "$MISSING" ;;
+  esac
+  if [ "$need" = 0 ]; then
+    [ "$MISSING" != 0 ] || { printf 'Each step is done.\n'; exit 0; }
+  elif [ "$need" = 1 ]; then printf '1 step needs action.\n'
   else printf '%s steps need action.\n' "$need"
   fi
   exit 1
@@ -354,6 +458,10 @@ guided() {
   load_settings
   for step in $steps; do total=$((total + 1)); done
   printf 'mbconfigs setup\n'
+  check_prereqs missing
+  # A row printed the heading and cleared it. Else clear it here.
+  [ -n "$PENDING_SECTION" ] || printf '\n'
+  PENDING_SECTION=""
   for step in $steps; do
     n=$((n + 1))
     run_step "$step" "$(printf '[%s/%s] %-7s' "$n" "$total" "$step")" || { printf '\nStopped.\n'; break; }

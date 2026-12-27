@@ -25,7 +25,7 @@ Open proposals only.
 
 | ID | Title | Status |
 |---|---|---|
-| [0003](proposals/0003-brewfile.md) | Packages, prerequisites, and the zsh stack | accepted |
+| [0003](proposals/0003-brewfile.md) | Packages, prerequisites, and the zsh stack | in-progress |
 
 ## Local rules
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests for the guided setup and doctor. Each test runs in a temporary HOME,
 # with fake dscl, getent, chsh, gh, ssh-keygen, and sudo first on PATH. The
-# fakes keep their state in files in $T/state.
+# prerequisite tests also fake uname and xcode-select. The fakes keep their
+# state in files in $T/state.
 # Run: tests/setup_test.sh. The options are in tests/lib.sh.
 
 # check runs its first argument with eval, so the single quotes are on
@@ -36,7 +37,7 @@ setup() {
   export PATH="$T/bin:$ORIG_PATH"
 }
 
-teardown() { keep_output; rm -rf "$T"; export PATH=$ORIG_PATH; }
+teardown() { keep_output; rm -rf "$T"; export PATH=$ORIG_PATH; unset MBC_TOOL_DIRS; }
 
 # snapshot: each file in HOME with its checksum.
 snapshot() { (cd "$HOME" && find . -type f -exec cksum {} + | sort); }
@@ -46,6 +47,69 @@ needs_each_step() {
   printf '/bin/bash\n' > "$T/state/shell"
   rm -f "$T/state/gh" "$HOME/.ssh/id_ed25519"
   git config --global --unset user.email
+}
+
+# prereq_env OS: fake uname and xcode-select, and use only the system folders
+# on PATH, so that the real Homebrew and oh-my-posh are not found.
+# Make the Command Line Tools with: mkdir "$T/clt".
+prereq_env() {
+  printf '%s\n' "$1" > "$T/state/os"
+  fake uname 'cat "$S/os"'
+  fake xcode-select '[ -d "$S/../clt" ] && echo "$S/../clt"'
+  mkdir -p "$T/tools"
+  export MBC_TOOL_DIRS="$T/tools" PATH="$T/bin:/usr/bin:/bin"
+}
+
+test_prereqs_missing_on_macos() {
+  setup
+  prereq_env Darwin
+  check '! setup_sh doctor' "doctor exit 0 with missing prerequisites"
+  check 'grep -q "Command Line Tools  *missing. Install: xcode-select --install" "$T/out"' "missing CLT not shown"
+  check 'grep -q "Homebrew  *missing. Install: https://brew.sh" "$T/out"' "missing Homebrew not shown"
+  check 'grep -q "Until then, setup skips: git" "$T/out"' "skipped step not listed"
+  check 'grep -q "git  *skipped: needs Command Line Tools" "$T/out"' "git step not skipped"
+  check 'grep -q "^2 prerequisites are missing" "$T/out"' "no count of missing prerequisites"
+  teardown
+}
+
+test_prereqs_found_outside_path() {
+  setup
+  prereq_env Darwin
+  mkdir "$T/clt"
+  fake brew 'exit 0'; mv "$T/bin/brew" "$T/tools/brew"
+  setup_sh configs --yes --modules "zsh git vim" --set GREETING=0
+  check 'setup_sh doctor' "doctor exit 1 with each prerequisite installed"
+  check 'grep -q "Command Line Tools  *installed" "$T/out"' "CLT not found"
+  check 'grep -q "Homebrew  *installed at $T/tools/brew, not on PATH" "$T/out"' "Homebrew outside PATH not found"
+  check 'grep -q "^Each step is done" "$T/out"' "no summary"
+  teardown
+}
+
+test_guided_skips_a_step_that_needs_a_prereq() {
+  setup
+  prereq_env Darwin
+  needs_each_step
+  printf 'n\nn\nn\nn\n' | setup_sh
+  check 'grep -q "^Prerequisites" "$T/out"' "no prerequisites section"
+  check '[ "$(grep -c "Continue?" "$T/out")" = 4 ]' "asked about the blocked step"
+  check 'grep -q "git      skipped: needs Command Line Tools" "$T/out"' "git not skipped"
+  check 'grep -q "Install Command Line Tools: xcode-select --install" "$T/out"' "no manual step for the tool"
+  teardown
+}
+
+test_optional_prereq_on_linux() {
+  setup
+  prereq_env Linux
+  setup_sh configs --yes --modules "zsh git vim" --set GREETING=0
+  check 'setup_sh doctor' "doctor exit 1 for an optional tool"
+  check 'grep -q "oh-my-posh  *missing (optional). Install: https://ohmyposh.dev" "$T/out"' "missing oh-my-posh not shown"
+  check '! grep -q "prerequisite" "$T/out"' "optional tool counted as missing"
+  fake oh-my-posh 'exit 0'
+  setup_sh doctor
+  check 'grep -q "oh-my-posh  *installed" "$T/out"' "oh-my-posh not found"
+  setup_sh </dev/null
+  check '! grep -q "^Prerequisites" "$T/out"' "setup showed a tool that is installed"
+  teardown
 }
 
 test_doctor_all_done() {
