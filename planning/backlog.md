@@ -12,6 +12,10 @@ waits for him.
   "Remove oh-my-zsh and powerlevel10k". Done on the headless Mac on
   2026-12-27.
 
+- Review [0005](proposals/0005-prompt-tool.md), the prompt tool. Answer
+  [Q1 to Q3](proposals/0005-prompt-tool.md#open-questions), then accept or
+  change the design.
+
 ## Ready
 
 1. B1: The greeting line shows after a commit that changes only files that

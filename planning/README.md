@@ -23,7 +23,9 @@ and [AGENTS.md](../AGENTS.md) describe the layout and the installer.
 
 Open proposals only.
 
-None.
+| ID | Title | Status |
+|---|---|---|
+| [0005](proposals/0005-prompt-tool.md) | Edit the prompt with a tool and an answers file | proposed |
 
 ## Local rules
 
