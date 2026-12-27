@@ -52,7 +52,7 @@ Some tools come only from an official installer or script. Mark installs them by
 
 - A `Brewfile` at the repo root, grouped by purpose: shell, editors, terminal, apps.
 - A per-machine file, `~/.Brewfile.local`, for extra packages. The check uses both files.
-- Groups: setup asks which Brewfile groups to use and saves them in `install.conf` as `BREW_GROUPS`. The Brewfile reads them from an environment variable (Q4).
+- Groups: setup asks which Brewfile groups to use and saves them in `install.conf` as `BREW_GROUPS`. The Brewfile reads them from `HOMEBREW_MBC_GROUPS`, because Homebrew passes only `HOMEBREW_*` variables to a Brewfile (**Measured**, 2026-12-27). Groups: `core` (always) and `desktop` (Ghostty and a Nerd Font) (Q4).
 - A Fedora list in `packages/fedora.txt`, one package on each line (Q9). The step shows `sudo dnf install` with the missing packages. It does not install (decision of 2026-12-26 in [decisions.md](../decisions.md#setup)).
 - `setup.sh` gets a `packages` step, first in the step order, after the prerequisite check. It has the same four functions as the other steps (`check_`, `plan_`, `details_`, `apply_`; see AGENTS.md).
 - Check: `brew bundle check` finds no missing package, or `rpm -q` finds each Fedora package. Doctor shows the same list.
@@ -88,9 +88,9 @@ What oh-my-zsh gives on this Mac, measured on 2026-12-26 with a diff of the shel
 | Item | macOS | Fedora |
 |---|---|---|
 | Manual, before setup | Command Line Tools, Homebrew, clone the repo (Q5) | oh-my-posh (official script), clone the repo |
-| Packages: shell | zsh-autosuggestions, zsh-syntax-highlighting, oh-my-posh | zsh, zsh-autosuggestions, zsh-syntax-highlighting |
+| Packages: shell | zsh, zsh-autosuggestions, zsh-syntax-highlighting, oh-my-posh | zsh, zsh-autosuggestions, zsh-syntax-highlighting |
 | Packages: tools | tmux, vim, gh | git, gh, tmux, vim-enhanced |
-| Packages: optional | zsh (newer, see Q7), fortune, `font-inconsolata-nerd-font` (cask) | fortune-mod |
+| Packages: optional | The `desktop` group: the casks `ghostty` and `font-inconsolata-nerd-font` | None |
 | Font | On a Mac with a display: the Nerd Font cask | On a machine with a display: `oh-my-posh font install` or the Nerd Fonts site |
 | From the repo | zsh module (`options.zsh`, prompt, plugins), git, vim, tmux, ssh configs | Same |
 | Not needed | oh-my-zsh, powerlevel10k, any git clone of a plugin | Same |
@@ -125,9 +125,9 @@ Measured on 2026-12-26 with `brew leaves --installed-on-request` and `brew list 
 ## Plan
 
 1. [x] Prerequisite check in `setup.sh` and doctor. Files: `setup.sh`. Done when: doctor lists each missing prerequisite with its link, and the steps that need it skip. Tests: fakes on `PATH` in `tests/setup_test.sh`.
-2. [ ] Run `brew bundle dump` on each Mac. Build the Brewfile from the shared groups. Write the Fedora list. Review both lists with Mark. Files: `Brewfile`, `packages/fedora.txt`. Documents: README.md (Layout table).
-3. [ ] Add the `packages` step to `setup.sh`, first in `STEPS`, with the `BREW_GROUPS` setting. Files: `setup.sh`, `lib/configs.sh` (the setting). Done when: doctor lists a missing package, setup runs `brew bundle install` only after a yes, and on Fedora shows the `dnf` command.
-4. [ ] Tests: a fake `brew` and a fake `rpm` on `PATH`. Command: `tests/setup_test.sh`.
+2. [x] Build the Brewfile and the Fedora list from the dump of this Mac, Mark's only development Mac. Only the packages for a comfortable terminal (Mark). Files: `Brewfile`, `packages/fedora.txt`. Documents: README.md (Layout table).
+3. [x] Add the `packages` step to `setup.sh`, first in `STEPS`, with the `BREW_GROUPS` setting. Files: `setup.sh`, `lib/configs.sh` (the setting). Done when: doctor lists a missing package, setup runs `brew bundle install` only after a yes, and on Fedora shows the `dnf` command.
+4. [x] Tests: a fake `brew` and a fake `rpm` on `PATH`. Command: `tests/setup_test.sh`.
 5. [x] `zsh/options.zsh` with the settings in the table above, and Homebrew on `PATH` (Q6). Files: `zsh/options.zsh`, `zsh/init.zsh`, `zsh/os/darwin.zsh`. Tests: `tests/configs_test.sh` checks the options, the key bindings, and `PATH` in `zsh -i`.
 6. [x] The prompt in the zsh module, with the `PROMPT_THEME` setting. Copy [Mark's prompt](../research/2026-12-27-prompt-omp.json) into the repo. Files: `zsh/init.zsh`, the oh-my-posh config, `lib/configs.sh` (the setting; copy and validate the config). Tests: render with a fake `oh-my-posh`, and skip when another theme is loaded. CI installs oh-my-posh.
 7. [x] The `LOGIN_SHELL` setting in the `shell` step. Files: `setup.sh`, `lib/configs.sh`. Tests: with a fake `chsh`, the step uses `/bin/zsh` when a Homebrew zsh is first on `PATH`.
@@ -137,6 +137,7 @@ Measured on 2026-12-26 with `brew leaves --installed-on-request` and `brew list 
 
 - 2026-12-27: Accepted. (Mark)
 - 2026-12-27: Q1. The shared Brewfile has tmux, vim, zsh, zsh-autosuggestions, zsh-syntax-highlighting, gh, oh-my-posh, and node. Firefox and Claude Code are not shared, because they are not part of the core development setup. Plan step 2 checks the other Macs before the list is final. (Mark)
+- 2026-12-27: Q1, changed. This Mac is Mark's only development Mac, so its dump is enough. The Brewfile has only the packages for a comfortable terminal: node is not in it. The Homebrew zsh is in `core`. Ghostty and the Nerd Font are in the `desktop` group. (Mark)
 - 2026-12-27: Q2. Keep the zsh plugin check of the `configs` step next to the Brewfile check. (Mark)
 - 2026-12-27: Q3. `update` only upgrades. It does not run `brew bundle install`. (Mark)
 - 2026-12-27: Q4. Setup asks which Brewfile groups to use and saves them in `install.conf`. (Mark)

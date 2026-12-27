@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests for the guided setup and doctor. Each test runs in a temporary HOME,
-# with fake dscl, getent, chsh, gh, ssh-keygen, and sudo first on PATH. The
-# prerequisite tests also fake uname and xcode-select. The fakes keep their
-# state in files in $T/state.
+# with fake dscl, getent, chsh, gh, ssh-keygen, sudo, brew, rpm, and dnf first
+# on PATH. The prerequisite tests also fake uname and xcode-select. The fakes
+# keep their state in files in $T/state.
 # Run: tests/setup_test.sh. The options are in tests/lib.sh.
 
 # check runs its first argument with eval, so the single quotes are on
@@ -35,7 +35,22 @@ setup() {
   fake gh 'case $1 in auth) case $2 in status) [ -f "$S/gh" ] ;; login) touch "$S/gh" ;; esac ;; esac'
   fake ssh-keygen 'while [ $# -gt 0 ]; do [ "$1" = -f ] && f=$2; shift; done; touch "$f"; echo "ssh-ed25519 AAAAfake test" > "$f.pub"'
   fake sudo 'echo "$*" >> "$S/sudo.log"; exec "$@"'
+  fake_brew
+  # Write the names of missing packages to $S/brew-missing or $S/rpm-missing.
+  fake rpm '[ "$1" = -q ] && ! grep -qx "$2" "$S/rpm-missing" 2>/dev/null'
+  fake dnf 'echo "$*" >> "$S/dnf.log"'
   export PATH="$T/bin:$ORIG_PATH"
+}
+
+# fake_brew: brew bundle check reports the packages in $S/brew-missing on
+# stderr, as brew does. brew bundle install logs the groups and clears them.
+fake_brew() {
+  fake brew 'case "$1 $2" in
+  "bundle check") [ -s "$S/brew-missing" ] || exit 0
+    for p in $(cat "$S/brew-missing"); do echo "→ Formula $p needs to be installed." >&2; done; exit 1 ;;
+  "bundle install") echo "groups=$HOMEBREW_MBC_GROUPS $*" >> "$S/brew.log"; : > "$S/brew-missing" ;;
+  "bundle list") echo tmux ;;
+esac'
 }
 
 teardown() { keep_output; rm -rf "$T"; export PATH=$ORIG_PATH; unset MBC_TOOL_DIRS; }
@@ -58,6 +73,7 @@ prereq_env() {
   fake uname 'cat "$S/os"'
   fake xcode-select '[ -d "$S/../clt" ] && echo "$S/../clt"'
   mkdir -p "$T/tools"
+  rm -f "$T/bin/brew"
   export MBC_TOOL_DIRS="$T/tools" PATH="$T/bin:/usr/bin:/bin"
 }
 
@@ -67,9 +83,13 @@ test_prereqs_missing_on_macos() {
   check '! setup_sh doctor' "doctor exit 0 with missing prerequisites"
   check 'grep -q "Command Line Tools  *missing. Install: xcode-select --install" "$T/out"' "missing CLT not shown"
   check 'grep -q "Homebrew  *missing. Install: https://brew.sh" "$T/out"' "missing Homebrew not shown"
-  check 'grep -q "Until then, setup skips: git" "$T/out"' "skipped step not listed"
+  check 'grep -q "packages  *skipped: needs Command Line Tools" "$T/out"' "packages step not skipped"
+  check 'grep -q "Until then, setup skips: packages git" "$T/out"' "skipped steps not listed"
   check 'grep -q "git  *skipped: needs Command Line Tools" "$T/out"' "git step not skipped"
   check 'grep -q "^2 prerequisites are missing" "$T/out"' "no count of missing prerequisites"
+  mkdir "$T/clt"
+  setup_sh doctor
+  check 'grep -q "packages  *skipped: needs Homebrew" "$T/out"' "packages step not skipped with no Homebrew"
   teardown
 }
 
@@ -117,7 +137,7 @@ test_doctor_all_done() {
   setup
   setup_sh configs --yes --modules "zsh git vim" --set GREETING=0
   check 'setup_sh doctor' "doctor exit 1 with each step done"
-  for step in shell configs git ssh github; do
+  for step in packages shell configs git ssh github; do
     check 'grep -q "^  $step  *done: " "$T/out"' "$step is not done"
   done
   check 'grep -q "match the clone" "$T/out"' "no configs details"
@@ -173,7 +193,7 @@ test_guided_with_no_input_changes_nothing() {
   check '[ "$(snapshot)" = "$(cat "$T/before")" ]' "a run with no input changed a file in HOME"
   check '[ "$(cat "$T/state/shell")" = /bin/bash ]' "a run with no input changed the shell"
   for step in shell configs git ssh github; do
-    check 'grep -q "^\[[1-5]/5\] $step " "$T/out"' "$step not listed"
+    check 'grep -q "^\[[1-6]/6\] $step " "$T/out"' "$step not listed"
     check 'grep -q "^  $step  *skipped" "$T/out"' "$step not skipped in the summary"
   done
   teardown
@@ -198,7 +218,7 @@ test_guided_applies_each_step() {
   check '[ ! -e "$T/state/sudo.log" ]' "sudo ran when zsh was in the shells file"
   check 'setup_sh' "second run exit 1"
   check '! grep -q "Continue?" "$T/out"' "second run asked a question"
-  check '[ "$(grep -c "  done: " "$T/out")" = 5 ]' "second run did not show each step done"
+  check '[ "$(grep -c "  done: " "$T/out")" = 6 ]' "second run did not show each step done"
   teardown
 }
 
@@ -262,6 +282,75 @@ test_login_shell_setting() {
   setup_sh shell --set LOGIN_SHELL="$T/none" </dev/null
   check 'grep -q "$T/none does not exist" "$T/out"' "missing LOGIN_SHELL not reported"
   check '! setup_sh doctor --set LOGIN_SHELL=zsh' "accepted a LOGIN_SHELL that is not a path"
+  teardown
+}
+
+test_packages_on_macos() {
+  setup
+  prereq_env Darwin
+  mkdir "$T/clt"
+  fake_brew
+  printf 'tmux\n' > "$T/state/brew-missing"
+  check '! setup_sh doctor' "doctor exit 0 with a missing package"
+  check 'grep -q "packages  *needs action: 1 package is missing" "$T/out"' "missing package not found"
+  printf 'y\nn\n' | setup_sh packages
+  check 'grep -q "Missing  *tmux" "$T/out"' "missing package not listed"
+  check 'grep -q "Also install the desktop group" "$T/out"' "no question about the groups"
+  check 'grep -qx "groups=core bundle install --file=$REPO_DIR/Brewfile --no-upgrade" "$T/state/brew.log"' "brew bundle install not run with the core group"
+  check 'grep -q "^BREW_GROUPS=core$" "$HOME/.config/mbconfigs/install.conf"' "groups not saved"
+  check 'grep -q "packages  *changed" "$T/out"' "step not changed"
+  printf 'tmux\n' > "$T/state/brew-missing"; : > "$T/state/brew.log"
+  printf 'brew "fortune"\n' > "$HOME/.Brewfile.local"
+  printf 'y\n' | setup_sh packages
+  check '! grep -q "Also install the desktop group" "$T/out"' "asked about the groups a second time"
+  check '[ "$(grep -c "bundle install" "$T/state/brew.log")" = 2 ]' "the local Brewfile not installed"
+  check 'grep -q "file=$HOME/.Brewfile.local" "$T/state/brew.log"' "the local Brewfile not used"
+  teardown
+}
+
+test_packages_desktop_group() {
+  setup
+  prereq_env Darwin
+  mkdir "$T/clt"
+  fake_brew
+  printf 'tmux\n' > "$T/state/brew-missing"
+  printf 'y\ny\n' | setup_sh packages
+  check 'grep -q "^groups=core desktop bundle install" "$T/state/brew.log"' "desktop group not used"
+  check 'grep -q "^BREW_GROUPS=core.*desktop$" "$HOME/.config/mbconfigs/install.conf"' "desktop group not saved"
+  check '! setup_sh doctor --set BREW_GROUPS=bogus' "accepted an unknown group"
+  teardown
+}
+
+test_packages_on_fedora() {
+  setup
+  prereq_env Linux
+  fake oh-my-posh 'exit 0'
+  printf 'tmux\ngh\n' > "$T/state/rpm-missing"
+  check '! setup_sh doctor' "doctor exit 0 with missing packages"
+  check 'grep -q "packages  *needs action: 2 packages are missing" "$T/out"' "missing packages not found"
+  printf 'y\n' | setup_sh packages
+  check 'grep -q "You run  *sudo dnf install tmux gh" "$T/out"' "no dnf command"
+  check 'grep -q "Install the packages: sudo dnf install tmux gh" "$T/out"' "no manual step"
+  check '[ ! -e "$T/state/dnf.log" ] && [ ! -e "$T/state/sudo.log" ]' "setup ran dnf"
+  check 'grep -q "packages  *skipped" "$T/out"' "step not skipped"
+  rm "$T/bin/dnf"
+  setup_sh doctor
+  check 'grep -q "packages  *skipped: no package list for this system" "$T/out"' "other Linux not skipped"
+  teardown
+}
+
+test_package_lists_are_valid() {
+  setup
+  bad=$(grep -v '^#' "$REPO_DIR/packages/fedora.txt" | grep -vE '^[a-z0-9][a-z0-9.+_-]*$' || true)
+  check '[ -z "$bad" ]' "bad lines in packages/fedora.txt: $bad"
+  # The Brewfile needs Homebrew, which only the macOS runner has on PATH.
+  if [ "$(uname -s)" = Darwin ] && need brew; then
+    out=$(HOMEBREW_NO_AUTO_UPDATE=1 /usr/bin/env PATH="$ORIG_PATH" brew bundle list --file="$REPO_DIR/Brewfile" --all 2>&1)
+    check 'printf "%s\n" "$out" | grep -qx oh-my-posh' "Brewfile does not list oh-my-posh: $out"
+    check '! printf "%s\n" "$out" | grep -qx ghostty' "desktop group on with no BREW_GROUPS"
+    out=$(HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_MBC_GROUPS="core desktop" /usr/bin/env PATH="$ORIG_PATH" brew bundle list --file="$REPO_DIR/Brewfile" --all 2>&1)
+    check 'printf "%s\n" "$out" | grep -qx ghostty' "desktop group does not add ghostty"
+  fi
   teardown
 }
 

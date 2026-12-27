@@ -7,7 +7,7 @@ REPO_DIR=$(cd "$(dirname "$0")" && pwd -P)
 # shellcheck source=lib/output.sh
 . "$REPO_DIR/lib/output.sh"
 
-STEPS="shell configs git ssh github"
+STEPS="packages shell configs git ssh github"
 # The tests use another file and other folders.
 SHELLS_FILE=${MBC_SHELLS_FILE:-/etc/shells}
 TOOL_DIRS=${MBC_TOOL_DIRS:-/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/bin}
@@ -18,7 +18,7 @@ Usage: ./setup.sh [STEP...] [options]
        ./setup.sh doctor [options]
        ./setup.sh uninstall [options]
 
-With no step, run each step in order: shell configs git ssh github.
+With no step, run each step in order: packages shell configs git ssh github.
 First, setup checks the tools that you install by hand: the Command Line
 Tools and Homebrew on macOS, and oh-my-posh on Linux. For each missing tool,
 it shows the install page, and skips the steps that need it.
@@ -28,6 +28,10 @@ state and the commands, then asks:
 "skip always" saves the step in SKIP_STEPS in install.conf.
 
 Steps:
+  packages             Install the packages for the terminal: Brewfile and
+                       ~/.Brewfile.local on macOS. On Fedora, show the dnf
+                       command for packages/fedora.txt. Setup asks once about
+                       the optional groups and saves them in BREW_GROUPS.
   shell                Make LOGIN_SHELL (default /bin/zsh) the login shell.
   configs              Copy the config fragments to MBC_DIR (default
                        ~/.config/mbconfigs) and add a marked block to each
@@ -125,11 +129,11 @@ confirm() {
   fi
 }
 
-SSH_KEY="" SKIP_STEPS="" LOGIN_SHELL=""
+SSH_KEY="" SKIP_STEPS="" LOGIN_SHELL="" BREW_GROUPS=""
 load_settings() {
   local settings
   settings=$(engine settings) || exit 1
-  eval "$(printf '%s\n' "$settings" | grep -E '^(SSH_KEY|SKIP_STEPS|LOGIN_SHELL)=')"
+  eval "$(printf '%s\n' "$settings" | grep -E '^(SSH_KEY|SKIP_STEPS|LOGIN_SHELL|BREW_GROUPS)=')"
 }
 
 # ---Prerequisites---
@@ -229,6 +233,86 @@ blocked_by() {
 # returns 2 when Mark says no to a second question.
 MANUAL=""
 manual() { MANUAL="${MANUAL}$1"$'\n'; }
+
+# packages: the system, the missing packages, and the install command.
+brewfiles() {
+  printf '%s\n' "$REPO_DIR/Brewfile"
+  [ ! -f "$HOME/.Brewfile.local" ] || printf '%s\n' "$HOME/.Brewfile.local"
+}
+# With no saved choice, the check uses the core group only.
+brew_env() { HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_MBC_GROUPS="${BREW_GROUPS:-core}" "$@"; }
+pkg_system() {
+  case $(uname -s) in
+    Darwin) printf brew ;;
+    *) if command -v dnf >/dev/null && command -v rpm >/dev/null; then printf dnf; fi ;;
+  esac
+}
+missing_packages() {
+  local f p
+  case $(pkg_system) in
+    brew)
+      while IFS= read -r f; do
+        # The missing packages are on stderr.
+        brew_env brew bundle check --file="$f" --no-upgrade --verbose 2>&1 |
+          awk '/needs to be installed/ { print $3 }'
+      done < <(brewfiles) ;;
+    dnf)
+      while read -r p _; do
+        case $p in ""|"#"*) continue ;; esac
+        rpm -q "$p" >/dev/null 2>&1 || printf '%s\n' "$p"
+      done < "$REPO_DIR/packages/fedora.txt" ;;
+  esac
+}
+
+check_packages() {
+  local n
+  case $(pkg_system) in
+    "") STATUS="no package list for this system"; return 2 ;;
+  esac
+  MISSING_PKGS=$(missing_packages | tr '\n' ' '); MISSING_PKGS=${MISSING_PKGS% }
+  if [ -z "$MISSING_PKGS" ]; then STATUS="each package is installed"; return 0; fi
+  n=$(printf '%s' "$MISSING_PKGS" | wc -w | tr -d ' ')
+  if [ "$n" = 1 ]; then STATUS="1 package is missing"; else STATUS="$n packages are missing"; fi
+  return 1
+}
+plan_packages() {
+  local f
+  row "Missing" "$MISSING_PKGS"
+  if [ "$(pkg_system)" = dnf ]; then
+    row "You run" "sudo dnf install $MISSING_PKGS"
+    note "Setup does not install packages on Linux."
+    return 0
+  fi
+  row "Groups" "${BREW_GROUPS:-core. Setup asks about the other groups.}"
+  while IFS= read -r f; do row "Will run" "brew bundle install --file $(short "$f")"; done < <(brewfiles)
+  note "An install can take some minutes, and can ask for your password."
+}
+details_packages() {
+  local f
+  if [ "$(pkg_system)" = dnf ]; then row "List" "packages/fedora.txt"; return 0; fi
+  while IFS= read -r f; do
+    row "$f" "$(brew_env brew bundle list --file="$f" --all 2>/dev/null | tr '\n' ' ')"
+  done < <(brewfiles)
+  note "Groups: core (always), desktop (Ghostty and a Nerd Font). BREW_GROUPS saves the choice."
+}
+apply_packages() {
+  local f
+  if [ "$(pkg_system)" = dnf ]; then
+    manual "Install the packages: sudo dnf install $MISSING_PKGS"
+    STATUS="run the dnf command by hand"
+    return 2
+  fi
+  if [ -z "$BREW_GROUPS" ]; then
+    BREW_GROUPS=core
+    if ask "  Also install the desktop group (Ghostty and a Nerd Font)? Choose yes on a Mac with a display." n; then
+      BREW_GROUPS="core desktop"
+    fi
+    save_setting BREW_GROUPS "$BREW_GROUPS"
+  fi
+  while IFS= read -r f; do
+    brew_env brew bundle install --file="$f" --no-upgrade || return 1
+  done < <(brewfiles)
+}
 
 login_shell() {
   local user=${USER:-$(id -un)}
@@ -388,10 +472,14 @@ doctor() {
   exit 1
 }
 
+# save_setting KEY VALUE: save one setting in install.conf.
+save_setting() {
+  "$BASH" "$REPO_DIR/lib/configs.sh" save ${WHERE_OPTS[@]+"${WHERE_OPTS[@]}"} --set "$1=$2" >/dev/null
+}
 # save_skip STEP: add STEP to SKIP_STEPS in install.conf.
 save_skip() {
   SKIP_STEPS="${SKIP_STEPS:+$SKIP_STEPS }$1"
-  "$BASH" "$REPO_DIR/lib/configs.sh" save ${WHERE_OPTS[@]+"${WHERE_OPTS[@]}"} --set SKIP_STEPS="$SKIP_STEPS" >/dev/null
+  save_setting SKIP_STEPS "$SKIP_STEPS"
 }
 
 # prompt_step STEP: ask until the answer is y, n, s, or q, and set CHOICE.

@@ -1,0 +1,10 @@
+# Packages for a comfortable terminal on Fedora, one on each line.
+# ./setup.sh packages shows the dnf command. Setup does not install them.
+# oh-my-posh is not here: install it with the official script (see README.md).
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+tmux
+vim-enhanced
+git
+gh
