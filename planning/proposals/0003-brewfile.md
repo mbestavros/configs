@@ -1,6 +1,6 @@
 # 0003: Packages, prerequisites, and the zsh stack
 
-Status: proposed (2026-12-26). Read when: you change the package lists, the `packages` step or the prerequisite check of the setup, the zsh prompt, or set up a new Mac or Fedora machine.
+Status: accepted (2026-12-27). Read when: you change the package lists, the `packages` step or the prerequisite check of the setup, the zsh prompt, or set up a new Mac or Fedora machine.
 Context: the guided setup in the repo [README.md](../../README.md) and [decisions.md](../decisions.md#setup).
 Research: [2026-12-26-provisioning.md](../research/2026-12-26-provisioning.md): the bootstrap, the zsh stack, and other provisioning tools. [2026-12-26-prompt.md](../research/2026-12-26-prompt.md): a replacement for powerlevel10k, and Mark's prompt (section 8).
 History: [0004](../archive/proposals/0004-guided-setup.md).
@@ -135,6 +135,7 @@ Measured on 2026-12-26 with `brew leaves --installed-on-request` and `brew list 
 
 ## Decisions
 
+- 2026-12-27: Accepted. (Mark)
 - 2026-12-27: Q1. The shared Brewfile has tmux, vim, zsh, zsh-autosuggestions, zsh-syntax-highlighting, gh, oh-my-posh, and node. Firefox and Claude Code are not shared, because they are not part of the core development setup. Plan step 2 checks the other Macs before the list is final. (Mark)
 - 2026-12-27: Q2. Keep the zsh plugin check of the `configs` step next to the Brewfile check. (Mark)
 - 2026-12-27: Q3. `update` only upgrades. It does not run `brew bundle install`. (Mark)

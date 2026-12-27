@@ -5,9 +5,6 @@ waits for him.
 
 ## Needs Mark
 
-- Accept [0003](proposals/0003-brewfile.md), or say what to change. All
-  of its questions have answers (2026-12-27).
-- Run `brew bundle dump` on each other Mac, for 0003 Plan step 2.
 - Before oh-my-zsh is removed from a machine, check the git aliases in its
   shell history ([0003](proposals/0003-brewfile.md#decisions), Q8).
 
