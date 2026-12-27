@@ -234,6 +234,66 @@ test_homebrew_on_path() {
   teardown
 }
 
+# fake_omp: a fake oh-my-posh in $T/bin that sets PROMPT and saves the config path.
+fake_omp() {
+  mkdir -p "$T/bin"
+  printf '#!/bin/sh\ncase $1 in\n  init) printf "PROMPT=%%s\\n" "omp-prompt"; printf "%%s\\n" "$4" > "%s/omp-config" ;;\n  config) exit 0 ;;\nesac\n' "$T" > "$T/bin/oh-my-posh"
+  chmod +x "$T/bin/oh-my-posh"
+}
+# omp_zsh CMD: run CMD in an interactive zsh with the fake first on PATH.
+# darwin.zsh puts HOMEBREW_PREFIX first, so it points to a folder with nothing.
+omp_zsh() { PATH="$T/bin:$PATH" HOMEBREW_PREFIX="$T/nobrew" zsh -d -ic "$1" 2>/dev/null; }
+
+test_prompt_loads_oh_my_posh() {
+  setup
+  need zsh || { teardown; return; }
+  fake_omp
+  PATH="$T/bin:$PATH" run --modules zsh --set GREETING=0
+  check 'grep -q "Installed  *oh-my-posh" "$T/out"' "installed oh-my-posh not reported"
+  check '[ "$(omp_zsh "print -r -- \$PROMPT")" = "omp-prompt" ]' "oh-my-posh prompt not loaded"
+  check '[ "$(cat "$T/omp-config")" = "$HOME/.config/mbconfigs/zsh/oh-my-posh.json" ]' "wrong config path"
+  check '[ -f "$HOME/.config/mbconfigs/zsh/oh-my-posh.json" ]' "config not copied"
+  out=$(omp_zsh 'sleep 5 &
+for f in $precmd_functions; do $f; done; print -r -- "jobs=$MBC_JOBS"; kill %1')
+  check 'printf "%s\n" "$out" | grep -qx "jobs=1"' "MBC_JOBS not set with a job: $out"
+  run --modules zsh --set GREETING=0 --set PROMPT_THEME=none
+  check '[ "$(omp_zsh "print -r -- \$PROMPT")" != "omp-prompt" ]' "PROMPT_THEME=none loaded the prompt"
+  check '! grep -q "^Prompt" "$T/out"' "prompt reported with PROMPT_THEME=none"
+  check '! engine settings --set PROMPT_THEME=bogus' "accepted a bad PROMPT_THEME"
+  teardown
+}
+
+test_prompt_skips_another_theme() {
+  setup
+  need zsh || { teardown; return; }
+  fake_omp
+  run --modules zsh --set GREETING=0
+  for theme in 'p10k() { :; }' 'ZSH_THEME=agnoster' 'starship_precmd() { :; }'; do
+    printf '%s\n' "$theme" > "$HOME/.zshrc.local"
+    check '[ "$(omp_zsh "print -r -- \$PROMPT")" != "omp-prompt" ]' "prompt loaded over: $theme"
+  done
+  teardown
+}
+
+test_prompt_missing_is_reported() {
+  setup
+  need zsh || { teardown; return; }
+  PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -v oh-my-posh | while read -r d; do [ -x "$d/oh-my-posh" ] || printf '%s:' "$d"; done)" run --modules zsh --set GREETING=0
+  check 'grep -q "Missing  *oh-my-posh" "$T/out"' "missing oh-my-posh not reported"
+  err=$(PATH=/usr/bin:/bin zsh -d -ic true 2>&1 >/dev/null)
+  check '[ -z "$err" ]' "shell printed errors with no oh-my-posh: $err"
+  teardown
+}
+
+test_real_oh_my_posh_reads_the_config() {
+  setup
+  need oh-my-posh || { teardown; return; }
+  check 'oh-my-posh config export --config "$REPO_DIR/zsh/oh-my-posh.json" >/dev/null 2>&1' "oh-my-posh cannot read the config"
+  out=$(XDG_CACHE_HOME="$T/cache" oh-my-posh print primary --config "$REPO_DIR/zsh/oh-my-posh.json" --shell zsh 2>&1)
+  check '[ -n "$out" ]' "the config renders an empty prompt"
+  teardown
+}
+
 test_ssh_agent_conflict_is_skipped() {
   setup
   printf 'eval "$(ssh-agent -s)"\n' >> "$HOME/.zshrc"

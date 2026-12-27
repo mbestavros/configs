@@ -26,5 +26,8 @@ fi
 # Settings for this machine only. Not managed by mbconfigs.
 [[ -r $HOME/.zshrc.local ]] && source "$HOME/.zshrc.local"
 
+# After .zshrc.local, so that it can load another prompt.
+[[ -o interactive ]] && source "$MBC_DIR/zsh/prompt.zsh"
+
 # Load last: zsh-syntax-highlighting must come after all other widgets.
 source "$MBC_DIR/zsh/plugins.zsh"

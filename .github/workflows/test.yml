@@ -27,10 +27,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y zsh tmux vim shellcheck zsh-autosuggestions zsh-syntax-highlighting
+          # The Ubuntu runner has Homebrew. Put only oh-my-posh on PATH.
+          /home/linuxbrew/.linuxbrew/bin/brew install oh-my-posh
+          echo "/home/linuxbrew/.linuxbrew/opt/oh-my-posh/bin" >> "$GITHUB_PATH"
 
       - name: Install tools (macOS)
         if: runner.os == 'macOS'
-        run: brew install tmux shellcheck zsh-autosuggestions zsh-syntax-highlighting
+        run: brew install tmux shellcheck zsh-autosuggestions zsh-syntax-highlighting oh-my-posh
 
       - name: shellcheck
         run: shellcheck setup.sh lib/*.sh tests/*.sh
