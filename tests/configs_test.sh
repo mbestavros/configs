@@ -110,6 +110,48 @@ test_setup_rejects_bad_arguments() {
   teardown
 }
 
+engine() { ${MBC_TEST_BASH:-bash} "$REPO_DIR/lib/configs.sh" "$@" >"$T/out" 2>&1; }
+
+test_check_finds_each_difference() {
+  setup
+  check '! engine check' "check exit 0 before an install"
+  check 'grep -q "Installed from  not installed" "$T/out"' "check did not say not installed"
+  run --modules "zsh git vim tmux ssh"
+  check 'grep -qx "commit=$(git -C "$REPO_DIR" rev-parse HEAD)" "$HOME/.config/mbconfigs/.mbconfigs"' "no commit in .mbconfigs"
+  check 'grep -qx "clone=$REPO_DIR" "$HOME/.config/mbconfigs/.mbconfigs"' "no clone in .mbconfigs"
+  check 'engine check' "check exit 1 after an install"
+  check 'grep -q "All files  *up to date" "$T/out"' "generated files reported as out of date"
+  check 'grep -q "match the clone" "$T/out"' "check did not say that the configs match"
+  printf '# stale\n' >> "$HOME/.config/mbconfigs/zsh/aliases.zsh"
+  rm -rf "$HOME/.config/mbconfigs/tmux"
+  touch "$HOME/.config/mbconfigs/extra" "$HOME/.config/mbconfigs/zsh/extra.zsh"
+  check '! engine check --diff' "check exit 0 with stale files"
+  check 'grep -q "zsh/aliases.zsh  *out of date" "$T/out"' "stale file not reported"
+  check 'grep -q "^      -# stale" "$T/out"' "--diff did not show the stale line"
+  check 'grep -q "tmux/  *not installed" "$T/out"' "missing module directory not reported"
+  check 'grep -q "zsh/extra.zsh  *not in the clone" "$T/out"' "extra file not reported"
+  check '! grep -q "^  extra " "$T/out"' "reported a file that the install does not own"
+  run
+  check 'engine check' "check exit 1 after a new install"
+  cp "$T/orig/.vimrc" "$HOME/.vimrc"
+  check '! engine check' "check exit 0 with a missing block"
+  check 'grep -q "~/.vimrc  *add the block at the top" "$T/out"' "missing block not reported"
+  run
+  check '! engine check --modules "zsh git vim tmux ssh skills"' "check exit 0 for a new module"
+  check 'grep -q "link the planning-workflow skill" "$T/out"' "new skill link not reported"
+  teardown
+}
+
+test_settings_prints_resolved_values() {
+  setup
+  run --modules "zsh git"
+  engine settings --set GREETING=0
+  check 'grep -qx "MODULES=zsh\\\\ git" "$T/out"' "saved modules not printed"
+  check 'grep -qx "GREETING=0" "$T/out"' "override not printed"
+  check 'grep -qx "SSH_KEY=$HOME/.ssh/id_ed25519" "$T/out"' "default SSH_KEY not printed"
+  teardown
+}
+
 test_install_adds_one_block_and_keeps_content() {
   setup
   run --modules "zsh git vim ssh"

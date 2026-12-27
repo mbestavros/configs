@@ -24,6 +24,9 @@ Actions:
   install              Copy the config fragments to MBC_DIR and add a marked
                        block to each dotfile that loads them.
   uninstall            Remove the marked blocks and the skill links.
+  check                Compare the installed configs with the clone. Exit 0
+                       when they match, 1 when an install would change a file.
+  settings             Print the resolved settings as KEY=value lines.
 
 Options:
   -n, --dry-run        Show the changes. Change nothing.
@@ -66,7 +69,7 @@ DRY_RUN=0 DIFF=0 FORCE=0 CONFIG_FILE=""
 OVERRIDES=()
 ACTION=${1:-}
 case $ACTION in
-  install|uninstall) shift ;;
+  install|uninstall|check|settings) shift ;;
   -h|--help) usage; exit 0 ;;
   *) usage >&2; die "unknown action: $ACTION" ;;
 esac
@@ -156,6 +159,15 @@ if [ -d "$MBC_DIR" ] && [ ! -f "$MBC_DIR/.mbconfigs" ] && [ -n "$(ls -A "$MBC_DI
   die "$MBC_DIR is not empty and is not an mbconfigs directory. Choose another MBC_DIR."
 fi
 
+if [ "$ACTION" = settings ]; then
+  for key in $CONF_KEYS; do printf '%s=%q\n' "$key" "${!key}"; done
+  exit 0
+fi
+
+CHANGES=0
+# planned LABEL TEXT: a row for a change that would happen.
+planned() { row "$1" "$2"; CHANGES=$((CHANGES + 1)); }
+
 # ---Marked blocks---
 
 # Print FILE without the mbconfigs block.
@@ -225,7 +237,7 @@ write_file() {
   [ -L "$file" ] && extra=" (through the symlink to $(short "$(readlink "$file")"))"
   changes=$(show_diff "$file" "$new")
   if [ "$DRY_RUN" = 1 ]; then
-    row "$file" "$plan$extra"
+    planned "$file" "$plan$extra"
     [ -z "$changes" ] || printf '%s\n' "$changes"
     return 0
   fi
@@ -337,7 +349,7 @@ unlink_skills() {
     [ -L "$link" ] || continue
     case $(readlink "$link") in "$MBC_DIR/skills/"*) ;; *) continue ;; esac
     in_list "${link##*/}" "$keep" && continue
-    if [ "$DRY_RUN" = 1 ]; then row "$link" "remove the link"
+    if [ "$DRY_RUN" = 1 ]; then planned "$link" "remove the link"
     else rm -f "$link"; row "$link" "removed the link"
     fi
   done
@@ -352,11 +364,11 @@ link_skills() {
     if [ -L "$link" ] && [ "$(readlink "$link")" = "$src" ]; then
       row "$link" "no change"
     elif [ ! -e "$link" ] && [ ! -L "$link" ]; then
-      if [ "$DRY_RUN" = 1 ]; then row "$link" "link the $name skill"
+      if [ "$DRY_RUN" = 1 ]; then planned "$link" "link the $name skill"
       else mkdir -p "$dir"; ln -s "$src" "$link"; row "$link" "linked the $name skill"
       fi
     elif [ "$FORCE" = 1 ]; then
-      if [ "$DRY_RUN" = 1 ]; then row "$link" "replace with a link (--force)"
+      if [ "$DRY_RUN" = 1 ]; then planned "$link" "replace with a link (--force)"
       else
         dest="$MBC_DIR/backups/$STAMP$link"
         mkdir -p "$(dirname "$dest")"; mv "$link" "$dest"; BACKED_UP=1
@@ -437,12 +449,6 @@ if in_list ssh "$ACTIVE"; then
 fi
 rm -f "$tmp"
 
-title install
-printf '\n'
-row "Install to" "$(short "$MBC_DIR")"
-row "Modules" "${ACTIVE:-none}"
-[ -z "$SKIPPED" ] || row "Skipped" "$SKIPPED (see warnings)"
-
 # ---Copy files to MBC_DIR---
 # copy_files DIR: write the config fragments and the generated files to DIR.
 copy_files() {
@@ -483,63 +489,62 @@ copy_files() {
   } > "$dir/install.conf"
 }
 
-if [ "$DRY_RUN" != 1 ]; then
-  mkdir -p "$MBC_DIR"
-  touch "$MBC_DIR/.mbconfigs"
-  copy_files "$MBC_DIR"
-fi
-
 # ---Dotfile blocks---
-section "Dotfiles"
-if in_list zsh "$ACTIVE"; then
-  set_block zsh "$ZSHRC" bottom '#' 644 "[ -r \"$MBC_DIR/zsh/init.zsh\" ] && source \"$MBC_DIR/zsh/init.zsh\""
-else
-  remove_block zsh "$ZSHRC"
-fi
-if in_list git "$ACTIVE"; then
-  set_block git "$GITCONFIG" top '#' 644 "$(printf '[include]\n\tpath = "%s/git/gitconfig"' "$MBC_DIR")"
-else
-  remove_block git "$GITCONFIG"
-fi
-if in_list vim "$ACTIVE"; then
-  set_block vim "$VIMRC" top '"' 644 "execute 'silent! source ' . fnameescape('$MBC_DIR/vim/vimrc')"
-else
-  remove_block vim "$VIMRC"
-fi
-if in_list tmux "$ACTIVE"; then
-  set_block tmux "$TMUX_CONF" top '#' 644 "$(printf 'source-file -q "%s/tmux/tmux.conf"\nbind R source-file "%s" \\; display-message "Config reloaded"' "$MBC_DIR" "$TMUX_CONF")"
-else
-  remove_block tmux "$TMUX_CONF"
-fi
-if in_list ssh "$ACTIVE"; then
-  if [ "$DRY_RUN" != 1 ] && [ ! -d "$(dirname "$SSH_CONFIG")" ]; then
-    mkdir -p "$(dirname "$SSH_CONFIG")"; chmod 700 "$(dirname "$SSH_CONFIG")"
+dotfile_blocks() {
+  section "Dotfiles"
+  if in_list zsh "$ACTIVE"; then
+    set_block zsh "$ZSHRC" bottom '#' 644 "[ -r \"$MBC_DIR/zsh/init.zsh\" ] && source \"$MBC_DIR/zsh/init.zsh\""
+  else
+    remove_block zsh "$ZSHRC"
   fi
-  set_block ssh "$SSH_CONFIG" top '#' 600 "Include \"$MBC_DIR/ssh/config\""
-else
-  remove_block ssh "$SSH_CONFIG"
-fi
+  if in_list git "$ACTIVE"; then
+    set_block git "$GITCONFIG" top '#' 644 "$(printf '[include]\n\tpath = "%s/git/gitconfig"' "$MBC_DIR")"
+  else
+    remove_block git "$GITCONFIG"
+  fi
+  if in_list vim "$ACTIVE"; then
+    set_block vim "$VIMRC" top '"' 644 "execute 'silent! source ' . fnameescape('$MBC_DIR/vim/vimrc')"
+  else
+    remove_block vim "$VIMRC"
+  fi
+  if in_list tmux "$ACTIVE"; then
+    set_block tmux "$TMUX_CONF" top '#' 644 "$(printf 'source-file -q "%s/tmux/tmux.conf"\nbind R source-file "%s" \\; display-message "Config reloaded"' "$MBC_DIR" "$TMUX_CONF")"
+  else
+    remove_block tmux "$TMUX_CONF"
+  fi
+  if in_list ssh "$ACTIVE"; then
+    if [ "$DRY_RUN" != 1 ] && [ ! -d "$(dirname "$SSH_CONFIG")" ]; then
+      mkdir -p "$(dirname "$SSH_CONFIG")"; chmod 700 "$(dirname "$SSH_CONFIG")"
+    fi
+    set_block ssh "$SSH_CONFIG" top '#' 600 "Include \"$MBC_DIR/ssh/config\""
+  else
+    remove_block ssh "$SSH_CONFIG"
+  fi
+}
 
 # ---zsh plugins---
-# A package manager installs the plugins. Tell the user how, if any are missing.
-if in_list zsh "$ACTIVE" && command -v zsh >/dev/null; then
-  missing=$(MBC_PLUGINS_CHECK=1 zsh -f -c 'source "$1"' zsh "$REPO_DIR/zsh/plugins.zsh" | tr '\n' ' ')
-  missing=${missing% }
-  section "zsh plugins (optional)"
-  if [ -z "$missing" ]; then
-    row "Installed" "zsh-autosuggestions zsh-syntax-highlighting"
-  else
-    if command -v brew >/dev/null; then cmd="brew install $missing"
-    elif command -v dnf >/dev/null; then cmd="sudo dnf install $missing"
-    elif command -v apt >/dev/null; then cmd="sudo apt install $missing"
-    elif command -v pacman >/dev/null; then cmd="sudo pacman -S $missing"
-    else cmd="see README.md"
+plugin_report() {
+  local missing cmd
+  # A package manager installs the plugins. Tell the user how, if any are missing.
+  if in_list zsh "$ACTIVE" && command -v zsh >/dev/null; then
+    missing=$(MBC_PLUGINS_CHECK=1 zsh -f -c 'source "$1"' zsh "$REPO_DIR/zsh/plugins.zsh" | tr '\n' ' ')
+    missing=${missing% }
+    section "zsh plugins (optional)"
+    if [ -z "$missing" ]; then
+      row "Installed" "zsh-autosuggestions zsh-syntax-highlighting"
+    else
+      if command -v brew >/dev/null; then cmd="brew install $missing"
+      elif command -v dnf >/dev/null; then cmd="sudo dnf install $missing"
+      elif command -v apt >/dev/null; then cmd="sudo apt install $missing"
+      elif command -v pacman >/dev/null; then cmd="sudo pacman -S $missing"
+      else cmd="see README.md"
+      fi
+      row "Missing" "$missing"
+      row "Install with" "$cmd"
+      note "New shells load them after you install them. You do not need to run setup.sh again."
     fi
-    row "Missing" "$missing"
-    row "Install with" "$cmd"
-    note "New shells load them after you install them. You do not need to run setup.sh again."
   fi
-fi
+}
 
 # ---App configs---
 # Copy each app config only if the target is missing. Apps write to their own
@@ -549,12 +554,12 @@ install_app() {
   if [ -f "$target" ] && cmp -s "$src" "$target"; then
     row "$target" "no change"
   elif [ ! -e "$target" ]; then
-    if [ "$DRY_RUN" = 1 ]; then row "$target" "copy the $name config"
+    if [ "$DRY_RUN" = 1 ]; then planned "$target" "copy the $name config"
     else mkdir -p "$(dirname "$target")"; cp "$src" "$target"; row "$target" "copied the $name config"
     fi
   elif [ "$FORCE" = 1 ]; then
     if [ "$DRY_RUN" = 1 ]; then
-      row "$target" "replace with the $name config (--force)"
+      planned "$target" "replace with the $name config (--force)"
     else
       backup "$target" >/dev/null; BACKED_UP=1
       cp "$src" "$target"; row "$target" "replaced with the $name config (--force)"
@@ -566,28 +571,151 @@ install_app() {
   fi
 }
 
-section "App configs"
-if in_list ghostty "$ACTIVE"; then
-  legacy="$(dirname "$GHOSTTY_CONFIG")/config"
-  if [ "$FORCE" != 1 ] && [ ! -e "$GHOSTTY_CONFIG" ] && [ -e "$legacy" ]; then
-    row "$legacy" "skipped: see warnings"
-    warn "Ghostty already has a config at $(short "$legacy"). Set GHOSTTY_CONFIG to it, or use --force."
-  else
-    install_app ghostty "$REPO_DIR/apps/ghostty/config.ghostty" "$GHOSTTY_CONFIG"
+app_configs() {
+  section "App configs"
+  if in_list ghostty "$ACTIVE"; then
+    legacy="$(dirname "$GHOSTTY_CONFIG")/config"
+    if [ "$FORCE" != 1 ] && [ ! -e "$GHOSTTY_CONFIG" ] && [ -e "$legacy" ]; then
+      row "$legacy" "skipped: see warnings"
+      warn "Ghostty already has a config at $(short "$legacy"). Set GHOSTTY_CONFIG to it, or use --force."
+    else
+      install_app ghostty "$REPO_DIR/apps/ghostty/config.ghostty" "$GHOSTTY_CONFIG"
+    fi
   fi
-fi
-in_list zed "$ACTIVE" && install_app zed "$REPO_DIR/apps/zed/settings.json" "$ZED_SETTINGS"
-in_list vscode "$ACTIVE" && install_app vscode "$REPO_DIR/apps/vscode/settings.json" "$VSCODE_SETTINGS"
+  in_list zed "$ACTIVE" && install_app zed "$REPO_DIR/apps/zed/settings.json" "$ZED_SETTINGS"
+  in_list vscode "$ACTIVE" && install_app vscode "$REPO_DIR/apps/vscode/settings.json" "$VSCODE_SETTINGS"
+  return 0
+}
 
-section "Agent skills"
-if in_list skills "$ACTIVE"; then
-  SKILLS=$(repo_skills)
-  for_skill_dirs unlink_skills "$SKILLS"
-  for_skill_dirs link_skills "$SKILLS"
-else
-  for_skill_dirs unlink_skills ""
+agent_skills() {
+  section "Agent skills"
+  if in_list skills "$ACTIVE"; then
+    SKILLS=$(repo_skills)
+    for_skill_dirs unlink_skills "$SKILLS"
+    for_skill_dirs link_skills "$SKILLS"
+  else
+    for_skill_dirs unlink_skills ""
+  fi
+}
+
+# ---Check---
+# record KEY: a value from .mbconfigs (commit, clone).
+record() {
+  [ -f "$MBC_DIR/.mbconfigs" ] || return 0
+  sed -n "s/^$1=//p" "$MBC_DIR/.mbconfigs" | head -1
+}
+
+plural() { if [ "$1" = 1 ]; then printf '1 %s' "$2"; else printf '%s %ss' "$1" "$2"; fi; }
+
+clone_state() {
+  local text up counts ahead behind
+  text=$(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null) || { printf 'not a git clone'; return 0; }
+  if up=$(git -C "$REPO_DIR" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null); then
+    counts=$(git -C "$REPO_DIR" rev-list --left-right --count "HEAD...@{upstream}")
+    ahead=${counts%%[[:space:]]*} behind=${counts##*[[:space:]]}
+    if [ "$ahead" = 0 ] && [ "$behind" = 0 ]; then text="$text, same as $up"
+    else
+      [ "$ahead" = 0 ] || text="$text, $(plural "$ahead" commit) ahead of $up"
+      [ "$behind" = 0 ] || text="$text, $(plural "$behind" commit) behind $up"
+    fi
+  fi
+  [ -z "$(git -C "$REPO_DIR" status --porcelain 2>/dev/null)" ] || text="$text, uncommitted changes"
+  printf '%s' "$text"
+}
+
+# only_in LINE ROOT: the path in a diff "Only in ROOT/DIR: NAME" line.
+only_in() {
+  local rest=${1#"Only in $2"} dir name
+  dir=${rest%%: *} name=${rest#*: }
+  dir=${dir#/}
+  printf '%s' "${dir:+$dir/}$name"
+}
+
+# compare_files NEW: a row for each file that differs between NEW and MBC_DIR.
+# The install replaces only its own files, so other files at the top of
+# MBC_DIR are not a difference.
+compare_files() {
+  local line f
+  while IFS= read -r line; do
+    case $line in
+      "Files $MBC_DIR/"*" differ")
+        f=${line#"Files $MBC_DIR/"}; f=${f%" and $1/"*}
+        planned "$f" "out of date"
+        show_diff "$MBC_DIR/$f" "$1/$f" ;;
+      "Only in $1"*)
+        f=$(only_in "$line" "$1"); [ -d "$1/$f" ] && f="$f/"
+        planned "$f" "not installed" ;;
+      "Only in $MBC_DIR: "*) ;;
+      "Only in $MBC_DIR"*)
+        f=$(only_in "$line" "$MBC_DIR"); [ -d "$MBC_DIR/$f" ] && f="$f/"
+        planned "$f" "not in the clone" ;;
+    esac
+  done < <(diff -rq -x backups -x .mbconfigs "$MBC_DIR" "$1" 2>/dev/null || true)
+}
+
+check() {
+  local commit when tmp
+  printf 'mbconfigs check\n\n'
+  row "Install to" "$(short "$MBC_DIR")"
+  commit=$(record commit)
+  if [ ! -f "$MBC_DIR/.mbconfigs" ]; then
+    row "Installed from" "not installed"
+  elif [ -z "$commit" ]; then
+    row "Installed from" "unknown"
+  elif when=$(git -C "$REPO_DIR" log -1 --format=%cs "$commit" 2>/dev/null); then
+    row "Installed from" "${commit:0:7} ($when)"
+  else
+    row "Installed from" "${commit:0:7} (not in this clone)"
+  fi
+  row "Clone" "$(clone_state)"
+  row "Modules" "${ACTIVE:-none}"
+  [ -z "$SKIPPED" ] || row "Skipped" "$SKIPPED (see warnings)"
+
+  section "Installed files"
+  if [ ! -f "$MBC_DIR/.mbconfigs" ]; then
+    planned "$MBC_DIR" "not installed"
+  else
+    tmp=$(mktemp -d)
+    copy_files "$tmp"
+    compare_files "$tmp"
+    rm -rf "$tmp"
+    [ "$CHANGES" -gt 0 ] || row "All files" "up to date"
+  fi
+  dotfile_blocks
+  app_configs
+  agent_skills
+  print_warnings
+  printf '\n'
+  if [ "$CHANGES" = 0 ]; then
+    printf 'The installed configs match the clone.\n'
+    exit 0
+  fi
+  printf 'To install the changes, run ./setup.sh configs\n'
+  [ "$DIFF" = 1 ] || printf 'To see the exact lines, add --diff.\n'
+  exit 1
+}
+
+if [ "$ACTION" = check ]; then
+  DRY_RUN=1
+  check
 fi
 
+title install
+printf '\n'
+row "Install to" "$(short "$MBC_DIR")"
+row "Modules" "${ACTIVE:-none}"
+[ -z "$SKIPPED" ] || row "Skipped" "$SKIPPED (see warnings)"
+
+if [ "$DRY_RUN" != 1 ]; then
+  mkdir -p "$MBC_DIR"
+  copy_files "$MBC_DIR"
+  printf 'commit=%s\nclone=%s\n' "$(git -C "$REPO_DIR" rev-parse HEAD 2>/dev/null || true)" "$REPO_DIR" > "$MBC_DIR/.mbconfigs"
+fi
+
+dotfile_blocks
+plugin_report
+app_configs
+agent_skills
 print_warnings
 printf '\n'
 if [ "$DRY_RUN" = 1 ]; then
