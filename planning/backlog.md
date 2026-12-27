@@ -10,9 +10,7 @@ waits for him.
 
 ## Ready
 
-1. [0004](proposals/0004-guided-setup.md#phase-1-one-entry-point-and-doctor-accepted)
-   phase 1 step 4: the commit check in the greeting.
-2. [0004](proposals/0004-guided-setup.md#phase-2-guided-setup-accepted)
+1. [0004](proposals/0004-guided-setup.md#phase-2-guided-setup-accepted)
    phase 2: the guided setup.
 
 ## Blocked

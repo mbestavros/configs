@@ -275,6 +275,46 @@ test_moved_clone_keeps_working() {
   teardown
 }
 
+# commit_line: the output of the greeting commit check alone.
+commit_line() {
+  MBC_COMMIT_CHECK=1 MBC_DIR="$HOME/.config/mbconfigs" zsh -fc 'source $MBC_DIR/zsh/greeting.zsh' 2>&1
+}
+
+test_greeting_shows_new_commits() {
+  setup
+  need zsh git || { teardown; return; }
+  cp -R "$REPO_DIR" "$T/clone"
+  ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$T/clone/setup.sh" configs --yes --modules zsh >/dev/null 2>&1
+  check '[ -z "$(commit_line)" ]' "line shown with the installed commit"
+  git -C "$T/clone" -c commit.gpgsign=false commit -q --allow-empty -m test
+  check '[ "$(commit_line)" = "configs: the clone has changes that are not installed. Run $T/clone/setup.sh doctor." ]' "no line after a new commit"
+  out=$(zsh -ic true 2>/dev/null)
+  check 'printf "%s\n" "$out" | grep -q "^configs: the clone has changes"' "interactive shell did not show the line"
+  git -C "$T/clone" pack-refs --all
+  check '[ -n "$(commit_line)" ]' "no line with packed refs"
+  ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$T/clone/setup.sh" configs --yes >/dev/null 2>&1
+  check '[ -z "$(commit_line)" ]' "line shown after a new install with packed refs"
+  rm -rf "$T/clone"
+  check '[ -z "$(commit_line)" ]' "line shown with no clone"
+  teardown
+}
+
+test_greeting_check_is_fast() {
+  setup
+  need zsh || { teardown; return; }
+  run --modules zsh
+  ms=$(MBC_COMMIT_CHECK=1 MBC_DIR="$HOME/.config/mbconfigs" zsh -fc '
+    zmodload zsh/datetime
+    best=1000
+    repeat 5; do
+      s=$EPOCHREALTIME; source $MBC_DIR/zsh/greeting.zsh; e=$EPOCHREALTIME
+      (( (e - s) * 1000 < best )) && best=$(( (e - s) * 1000 ))
+    done
+    print $best')
+  check 'awk -v ms="$ms" "BEGIN { exit !(ms < 1) }"' "the commit check took $ms ms"
+  teardown
+}
+
 test_refuses_unsafe_dirs() {
   setup
   run --dir "$HOME"

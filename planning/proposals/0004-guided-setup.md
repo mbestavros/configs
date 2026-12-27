@@ -155,7 +155,7 @@ The engine owns the file. Doctor and the greeting read it. `SKIP_STEPS` goes in 
 
 ### Greeting
 
-`zsh/greeting.zsh` compares `commit` in `.mbconfigs` with the commit of the clone. It reads `.git/HEAD`, then the ref file or `.git/packed-refs`. It uses only zsh file reads and pattern matches, so it starts no process. If the commits differ, it prints:
+`zsh/greeting.zsh` compares `commit` in `.mbconfigs` with the commit of the clone. With `MBC_COMMIT_CHECK=1`, it runs only this check, for the tests. It reads `.git/HEAD`, then the ref file or `.git/packed-refs`. It uses only zsh file reads and pattern matches, so it starts no process. If the commits differ, it prints:
 
 ```
 configs: the clone has changes that are not installed. Run <clone>/setup.sh doctor.
@@ -188,12 +188,12 @@ The marked blocks and generated files name `setup.sh` in place of `install.sh`. 
 
 ## Plan
 
-### Phase 1: one entry point and doctor (accepted)
+### Phase 1: one entry point and doctor (done)
 
 1. [x] Move `install.sh` to `lib/configs.sh` with the actions `install` and `uninstall`. Move the output functions to `lib/output.sh`. Move the copy step into `copy_files DIR`. Add `setup.sh` with `configs`, `uninstall`, `--yes`, the settings options, and `--help`. Without `--yes`, `configs` and `uninstall` show the plan and ask yes or no. Rename the tests to `tests/configs_test.sh`. Files: `install.sh`, `lib/`, `setup.sh`, `tests/`, the workflow. Done when: the tests pass with bash and `/bin/bash`, shellcheck has no findings, and the plan output in a temp `HOME` is the same as before, except the script names. Documents: README.md, AGENTS.md, install.conf.example, the app and ssh READMEs, overview.md, decisions.md.
 2. [x] Write `commit` and `clone` to `.mbconfigs`. Add `lib/configs.sh check` and `settings`. Files: `lib/configs.sh`, `tests/configs_test.sh`. Done when: tests pass for a stale file, a generated file with no false report, a module directory that is missing, a dotfile block that would change, and each exit code.
 3. [x] Add `setup.sh doctor` with the checks of each step except `packages`. Files: `setup.sh`, `tests/setup_test.sh`, the workflow. Done when: doctor exits 0 after an install in a temp `HOME` with fake tools, and 1 when a check fails. Documents: README.md, AGENTS.md (Commands table, the preview command).
-4. [ ] Add the commit check to the greeting. Files: `zsh/greeting.zsh`, `tests/configs_test.sh`. Done when: a test prints the line after a new commit in a temp clone, and the check takes less than 1 ms (measure with `$EPOCHREALTIME`). Documents: README.md.
+4. [x] Add the commit check to the greeting. Files: `zsh/greeting.zsh`, `tests/configs_test.sh`. Done when: a test prints the line after a new commit in a temp clone, and the check takes less than 1 ms (measure with `$EPOCHREALTIME`). Documents: README.md.
 
 ### Phase 2: guided setup (accepted)
 

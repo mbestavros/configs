@@ -27,6 +27,8 @@ cd configs
 
 To see what other settings would change, give them to doctor, for example `./setup.sh doctor --modules "zsh git vim tmux"`.
 
+When the clone is at a commit that is not installed, the greeting of new shells shows one line about it. The check reads only files and starts no process. It does not find edits that are not committed, or a remote that is ahead; doctor finds those.
+
 ## Choose what to install
 
 Default modules: `zsh git vim`. Opt-in modules: `tmux ssh ssh-agent ghostty zed vscode skills`.
