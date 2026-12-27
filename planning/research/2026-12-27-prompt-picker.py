@@ -1,0 +1,614 @@
+#!/usr/bin/env -S python3 -I
+"""A p10k-style configure wizard for oh-my-posh, with a theme gallery.
+
+Usage: 2026-12-27-prompt-picker.py
+Previews render in the current directory. The result, the answers, and the
+cache go to ~/.cache/mbconfigs-prompt. Try the result with
+2026-12-27-prompt-shell.sh.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "mbconfigs-prompt")
+os.makedirs(HERE, exist_ok=True)
+THEMES = os.environ.get("POSH_THEMES_PATH") or "/opt/homebrew/opt/oh-my-posh/themes"
+OUT = os.path.join(HERE, "omp-choice.json")
+TMP = os.path.join(HERE, "preview.json")
+CWD = os.getcwd()
+ENV = dict(os.environ, XDG_CACHE_HOME=os.path.join(HERE, "cache"), MBC_JOBS="1")
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+OSC = re.compile(r"\x1b\][^\x07]*\x07")
+B, D, R = "\033[1m", "\033[2m", "\033[0m"
+
+# Nerd Font v3 icons, the same as POWERLEVEL9K_MODE=nerdfont-v3.
+ICON = {"branch": "\uf126", "exec": "\uf252", "jobs": "\uf013", "python": "\ue73c", "time": "\uf017"}
+# Separator shapes: (left, right, thin left, thin right)
+SHAPES = {
+    "sharp": ("\ue0b0", "\ue0b2", "\ue0b1", "\ue0b3"),
+    "round": ("\ue0b4", "\ue0b6", "\ue0b5", "\ue0b7"),
+    "slanted": ("\ue0bc", "\ue0ba", "\ue0bd", "\ue0bb"),
+    "flat": ("", "", "\u2502", "\u2502"),
+}
+# Tails: (outer start of the left prompt, outer end of the right prompt)
+TAILS = {
+    "flat": ("", ""),
+    "sharp": ("\ue0b2", "\ue0b0"),
+    "round": ("\ue0b6", "\ue0b4"),
+    "slanted": ("\ue0ba", "\ue0bc"),
+}
+PALETTE = {k: k[1:] for k in ("c0", "c1", "c2", "c3", "c4", "c6", "c7", "c232", "c254",
+                               "c234", "c236", "c238", "c240", "c244")}
+
+# Each question: key, title, options [(label, value)], condition on earlier answers.
+QUESTIONS = [
+    ("style", "Prompt style", [
+        ("Rainbow: colored backgrounds (your p10k)", "rainbow"),
+        ("Classic: gray background, colored text", "classic"),
+        ("Lean: no backgrounds", "lean"),
+    ], None),
+    ("charset", "Characters", [
+        ("Nerd Font: icons and powerline shapes", "nerd"),
+        ("Unicode: no icons, flat shapes", "unicode"),
+        ("ASCII only", "ascii"),
+    ], None),
+    ("bg", "Background shade", [
+        ("Lightest", "c240"), ("Light", "c238"), ("Dark", "c236"), ("Darkest", "c234"),
+    ], lambda c: c["style"] == "classic"),
+    ("icons", "Icons", [
+        ("Many: an icon in each segment", "many"),
+        ("Few: only the OS icon", "few"),
+    ], lambda c: c["charset"] == "nerd"),
+    ("flow", "Prompt flow", [
+        ("Concise", "concise"),
+        ("Fluent: 'in ~/src on main at 10:00'", "fluent"),
+    ], lambda c: c["style"] != "rainbow"),
+    ("time", "Show the time", [
+        ("24-hour: 16:23:42", "15:04:05"),
+        ("12-hour: 04:23:42 PM", "03:04:05 PM"),
+        ("No time", None),
+    ], None),
+    ("sep", "Separators (the left prompt ends with the same shape)", [
+        ("Sharp", "sharp"), ("Round", "round"), ("Slanted", "slanted"), ("Flat", "flat"),
+    ], lambda c: c["style"] != "lean" and c["charset"] == "nerd"),
+    ("tail", "Prompt tails (outer ends)", [
+        ("Flat", "flat"), ("Sharp", "sharp"), ("Round", "round"), ("Slanted", "slanted"),
+    ], lambda c: c["style"] != "lean" and c["charset"] == "nerd"),
+    ("lines", "Prompt height", [("One line", 1), ("Two lines", 2)], None),
+    ("connect", "Connection between left and right", [
+        ("Disconnected", "none"), ("Dotted", "dotted"), ("Solid", "solid"),
+    ], lambda c: c["lines"] == 2),
+    ("frame", "Prompt frame", [
+        ("No frame", "none"), ("Left", "left"), ("Right", "right"), ("Full", "full"),
+    ], lambda c: c["lines"] == 2),
+    ("spacing", "Prompt spacing", [
+        ("Sparse: blank line before each prompt", True), ("Compact", False),
+    ], None),
+    ("transient", "Transient prompt: earlier prompts shrink to the prompt character", [
+        ("Off", False), ("On", True),
+    ], None),
+    ("streaming", "Background render (oh-my-posh beta): slow segments fill in later", [
+        ("Off", False), ("On, after 100 ms", True),
+    ], None),
+]
+DEFAULTS = {"style": "rainbow", "charset": "nerd", "bg": "c236", "icons": "many",
+            "flow": "concise", "time": "15:04:05", "sep": "sharp", "tail": "flat",
+            "lines": 1, "connect": "none", "frame": "none", "spacing": True,
+            "transient": False, "streaming": False}
+
+
+def segments(c):
+    """The draft's segments, as (side, spec) with the rainbow colors."""
+    nerd, many = c["charset"] == "nerd", c["icons"] == "many"
+    ascii_ = c["charset"] == "ascii"
+
+    def ic(name):
+        return ICON[name] + " " if nerd and many else ""
+
+    def word(w):
+        return f"<p:c244>{w}</> " if c["flow"] == "fluent" else ""
+
+    ok, err = ("ok", "err") if ascii_ else ("\u2714", "\u2718")
+    left = []
+    if nerd:
+        left.append({"type": "os", "fg": "p:c232", "bg": "p:c7",
+                     "template": "{{ if .WSL }}WSL {{ end }}{{ .Icon }}"})
+    left += [
+        {"type": "path", "fg": "p:c254", "bg": "p:c4", "template": word("in") + "{{ .Path }}",
+         "options": {"style": "powerlevel", "max_width": 80}},
+        {"type": "git", "fg": "p:c0", "bg": "p:c2",
+         "background_templates": ["{{ if or (.Working.Changed) (.Staging.Changed) }}p:c3{{ end }}"],
+         "template": word("on") + ic("branch") + "{{ .HEAD }}{{ if .BranchStatus }} {{ .BranchStatus }}{{ end }}"
+                     "{{ if .Staging.Changed }} +{{ .Staging.String }}{{ end }}"
+                     "{{ if .Working.Changed }} !{{ .Working.String }}{{ end }}"
+                     "{{ if gt .StashCount 0 }} *{{ .StashCount }}{{ end }}",
+         "options": {"native_status": True, "branch_icon": "",
+                     **({} if nerd else {"branch_identical_icon": "=", "branch_ahead_icon": "^" if ascii_ else "\u2191",
+                                         "branch_behind_icon": "v" if ascii_ else "\u2193", "branch_gone_icon": "x" if ascii_ else "\u2262"})}},
+    ]
+    right = [
+        {"type": "status", "fg": "p:c2", "bg": "p:c0",
+         "foreground_templates": ["{{ if .Error }}p:c3{{ end }}"],
+         "background_templates": ["{{ if .Error }}p:c1{{ end }}"],
+         "template": "{{ if .Error }}" + err + " {{ .Code }}{{ else }}" + ok + "{{ end }}",
+         "options": {"always_enabled": True}},
+        {"type": "executiontime", "fg": "p:c0", "bg": "p:c3", "cond": True,
+         "template": word("took") + "{{ .FormattedMs }} " + ic("exec").strip(),
+         "options": {"threshold": 3000, "style": "austin"}},
+        {"type": "text", "fg": "p:c6", "bg": "p:c0", "cond": True,
+         "if": ".Env.MBC_JOBS", "template": (ic("jobs") or "jobs ") + "{{ .Env.MBC_JOBS }}"},
+        {"type": "text", "fg": "p:c3", "bg": "p:c0", "cond": True,
+         "if": ".Env.DIRENV_DIR", "template": "direnv"},
+        {"type": "python", "fg": "p:c0", "bg": "p:c4", "cond": True,
+         "if": ".Venv", "template": ic("python") + "{{ .Venv }}",
+         "options": {"display_mode": "environment", "fetch_virtual_env": True, "home_enabled": True}},
+        {"type": "nix-shell", "fg": "p:c0", "bg": "p:c4", "cond": True,
+         "if": "ne .Type \"unknown\"", "template": "nix {{ .Type }}"},
+        {"type": "session", "fg": "p:c3", "bg": "p:c0", "cond": True,
+         "foreground_templates": ["{{ if .Root }}p:c1{{ end }}"],
+         "if": "or .SSHSession .Root", "template": word("as") + "{{ .UserName }}@{{ .HostName }}"},
+    ]
+    if c["time"]:
+        right.append({"type": "time", "fg": "p:c0", "bg": "p:c7",
+                      "template": word("at") + "{{ .CurrentDate | date .Format }}" + (" " + ic("time").strip() if ic("time") else ""),
+                      "options": {"time_format": c["time"]}})
+    else:
+        # The right prompt must end with a segment that always shows.
+        right.append(right.pop(0))
+    return left, right
+
+
+def seg(spec, style, fg, bg, **extra):
+    tpl = spec["template"]
+    if spec.get("if"):
+        tpl = "{{ if " + spec["if"] + " }}" + tpl + "{{ end }}"
+    s = {"type": spec["type"], "style": style, "foreground": fg, "background": bg,
+         "template": tpl}
+    for k in ("options",):
+        if k in spec:
+            s[k] = spec[k]
+    s.update(extra)
+    return {k: v for k, v in s.items() if v is not None}
+
+
+def wrap(t, pad=" "):
+    """Pad a template, only when it renders something."""
+    return f"{pad}{t}{pad}"
+
+
+def build(c):
+    left_specs, right_specs = segments(c)
+    style, nerd = c["style"], c["charset"] == "nerd"
+    lsep, rsep, lthin, rthin = SHAPES[c["sep"] if nerd else "flat"]
+    ltail, rtail = TAILS[c["tail"] if nerd else "flat"]
+    if c["charset"] == "ascii":
+        lthin = rthin = "|"
+    left, right = [], []
+    last_r = len(right_specs) - 1
+
+    for i, sp in enumerate(left_specs):
+        tpl = sp["template"]
+        if style == "rainbow":
+            extra = {"background_templates": sp.get("background_templates")}
+            if i == 0:
+                left.append(seg(dict(sp, template=wrap(tpl)), "diamond", sp["fg"], sp["bg"],
+                                leading_diamond=ltail, **extra))
+            else:
+                left.append(seg(dict(sp, template=wrap(tpl)), "powerline", sp["fg"], sp["bg"],
+                                powerline_symbol=lsep, **extra))
+        elif style == "classic":
+            pre = f"<p:c244>{lthin}</> " if i > 0 else ""
+            fg = sp["bg"] if sp["bg"] not in ("p:c0", "p:c7") else "p:c254"
+            fgt = sp.get("background_templates")
+            if i == 0:
+                left.append(seg(dict(sp, template=wrap(tpl)), "diamond", fg, "p:" + c["bg"],
+                                leading_diamond=ltail, foreground_templates=fgt))
+            else:
+                left.append(seg(dict(sp, template=pre + tpl + " "), "powerline", fg, "p:" + c["bg"],
+                                powerline_symbol=lsep or " ", foreground_templates=fgt))
+        else:
+            fg = sp["bg"] if sp["bg"] not in ("p:c0", "p:c7") else "p:c244"
+            left.append(seg(dict(sp, template=tpl + " "), "plain", fg, "transparent",
+                            foreground_templates=sp.get("background_templates")))
+
+    for i, sp in enumerate(right_specs):
+        tpl = sp["template"]
+        first, last = i == 0, i == last_r
+        if style == "rainbow":
+            extra = {"background_templates": sp.get("background_templates"),
+                     "foreground_templates": sp.get("foreground_templates")}
+            if last:
+                right.append(seg(dict(sp, template=wrap(tpl)), "diamond", sp["fg"], sp["bg"],
+                                 leading_diamond=rsep if first else None, trailing_diamond=rtail, **extra))
+            elif first and not sp.get("cond"):
+                right.append(seg(dict(sp, template=wrap(tpl)), "diamond", sp["fg"], sp["bg"],
+                                 leading_diamond=rsep, **extra))
+            else:
+                right.append(seg(dict(sp, template=wrap(tpl)), "powerline", sp["fg"], sp["bg"],
+                                 powerline_symbol=rsep, invert_powerline=True, **extra))
+        elif style == "classic":
+            post = "" if last else f" <p:c244>{rthin}</>"
+            fg = sp["bg"] if sp["bg"] not in ("p:c0", "p:c7") else sp["fg"] if sp["fg"] != "p:c0" else "p:c254"
+            if sp["type"] == "status":
+                fg = "p:c2"
+            fgt = sp.get("foreground_templates") or None
+            if sp["type"] == "status":
+                fgt = ["{{ if .Error }}p:c1{{ end }}"]
+            body = " " + tpl + post
+            if last:
+                right.append(seg(dict(sp, template=body + " "), "diamond", fg, "p:" + c["bg"],
+                                 leading_diamond=rsep if first else None, trailing_diamond=rtail,
+                                 foreground_templates=fgt))
+            elif first and not sp.get("cond"):
+                right.append(seg(dict(sp, template=body), "diamond", fg, "p:" + c["bg"],
+                                 leading_diamond=rsep, foreground_templates=fgt))
+            else:
+                right.append(seg(dict(sp, template=body), "powerline", fg, "p:" + c["bg"],
+                                 powerline_symbol=rsep or " ", invert_powerline=True,
+                                 foreground_templates=fgt))
+        else:
+            fg = sp["bg"] if sp["bg"] not in ("p:c0", "p:c7") else sp["fg"] if sp["fg"] != "p:c0" else "p:c244"
+            if sp["type"] == "status":
+                fg = "p:c2"
+            fgt = ["{{ if .Error }}p:c1{{ end }}"] if sp["type"] == "status" else sp.get("foreground_templates")
+            right.append(seg(dict(sp, template=" " + tpl), "plain", fg, "transparent",
+                             foreground_templates=fgt))
+
+    ascii_ = c["charset"] == "ascii"
+    two = c["lines"] == 2
+    frame = c.get("frame", "none") if two else "none"
+    hl = "-" if ascii_ else "\u2500"
+    corner = {"tl": "+", "bl": "+", "tr": "+", "br": "+"} if ascii_ else \
+        {"tl": "\u256d", "bl": "\u2570", "tr": "\u256e", "br": "\u256f"}
+
+    def frame_seg(text):
+        return {"type": "text", "style": "plain", "foreground": "p:c240", "template": text}
+
+    if frame in ("left", "full"):
+        left.insert(0, frame_seg(corner["tl"] + hl))
+    if frame in ("right", "full"):
+        right.append(frame_seg(hl + corner["tr"]))
+
+    blocks = [{"type": "prompt", "alignment": "left", "newline": c["spacing"], "segments": left},
+              {"type": "prompt", "alignment": "right", "segments": right}]
+    if two:
+        fill = {"none": None, "dotted": "\u00b7" if not ascii_ else ".", "solid": hl}[c.get("connect", "none")]
+        if fill:
+            blocks[1]["filler"] = f"<p:c240,transparent>{fill}</>"
+    char = ">" if ascii_ else "\u276f"
+    if two:
+        pc = []
+        if frame in ("left", "full"):
+            pc.append(frame_seg(corner["bl"] + hl))
+        pc.append({"type": "text", "style": "plain", "foreground": "p:c2",
+                   "foreground_templates": ["{{ if gt .Code 0 }}p:c1{{ end }}"], "template": char})
+        blocks.append({"type": "prompt", "alignment": "left", "newline": True, "segments": pc})
+        if frame in ("right", "full"):
+            blocks.append({"type": "rprompt", "segments": [frame_seg(hl + corner["br"])]})
+    cfg = {"$schema": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json",
+           "version": 4, "final_space": True, "blocks": blocks, "palette": PALETTE}
+    if c["transient"]:
+        cfg["transient_prompt"] = {"foreground": "p:c2",
+                                   "foreground_templates": ["{{ if gt .Code 0 }}p:c1{{ end }}"],
+                                   "template": char + " "}
+    if c["streaming"]:
+        cfg["streaming"] = 100
+    return cfg
+
+
+def dumps(cfg):
+    """JSON with Nerd Font glyphs escaped, so that no editor or tool drops them."""
+    text = json.dumps(cfg, ensure_ascii=False, indent=2) + "\n"
+    return "".join(f"\\u{ord(ch):04x}" if 0xE000 <= ord(ch) <= 0xF8FF else ch for ch in text)
+
+
+def width():
+    return min(shutil.get_terminal_size((100, 24)).columns, 140) - 2
+
+
+def render(path, kind="primary"):
+    out = subprocess.run(
+        ["oh-my-posh", "print", kind, "-c", path, "--shell", "zsh", "--escape=false",
+         "-w", str(width()), "--status", "0", "--job-count", "1", "--pwd", CWD],
+        cwd=CWD, env=ENV, capture_output=True, text=True).stdout
+    return OSC.sub("", out).replace("%{", "").replace("%}", "").replace("%%", "%")
+
+
+def show_file(path, cmd="git status", only_current=False):
+    """Print a prompt as zsh would show it: an earlier prompt, output, the new prompt."""
+    with open(path) as f:
+        text = f.read()
+    has_transient = "transient_prompt" in text
+    has_newline = '"newline": true' in text.split('"segments"')[0] if path.endswith(".json") else False
+    primary = render(path)
+    rprompt = render(path, "right").rstrip("\n")
+    earlier = render(path, "transient") if has_transient else primary.rstrip("\n")
+
+    def with_rprompt(p):
+        if not rprompt:
+            return p
+        lines = p.rstrip("\n").split("\n")
+        visible = len(ANSI.sub("", lines[-1]))
+        rlen = len(ANSI.sub("", rprompt))
+        lines[-1] = lines[-1] + " " * max(1, width() - visible - rlen) + rprompt
+        return "\n".join(lines)
+
+    if only_current:
+        print(with_rprompt(primary.lstrip("\n")))
+        return
+    print((earlier if has_transient else with_rprompt(earlier)).rstrip("\n") + cmd)
+    print(f"{D}(output of the earlier command){R}")
+    print(("\n" if has_newline else "") + with_rprompt(primary))
+
+
+def show(c):
+    with open(TMP, "w") as f:
+        json.dump(build(c), f, ensure_ascii=False, indent=2)
+    show_file(TMP)
+
+
+def ask(key, title, options, c):
+    print(f"\n{B}== {title} =={R}")
+    for i, (label, value) in enumerate(options, 1):
+        mark = "  (current)" if c[key] == value else ""
+        print(f"\n{B}[{i}] {label}{mark}{R}")
+        show(dict(c, **{key: value}))
+    while True:
+        a = input(f"\nChoose 1-{len(options)}, Enter keeps current, b to go back: ").strip().lower()
+        if a == "b":
+            return "back"
+        if not a:
+            return None
+        if a.isdigit() and 1 <= int(a) <= len(options):
+            c[key] = options[int(a) - 1][1]
+            return None
+
+
+def save(src_text, ext):
+    out = OUT if ext == ".json" else os.path.splitext(OUT)[0] + ext
+    if input(f"\nWrite {out}? [y/N] ").strip().lower() == "y":
+        with open(out, "w") as f:
+            f.write(src_text)
+        print(f"Wrote {out}\nTry it: {SCRIPTS}/2026-12-27-prompt-shell.sh {out}")
+
+
+def wizard():
+    c = dict(DEFAULTS)
+    try:
+        with open(ANSWERS) as f:
+            saved = json.load(f)
+        c.update({k: v for k, v in saved.items() if k in DEFAULTS and any(v == o[1] for q in QUESTIONS if q[0] == k for o in q[2])})
+        print("Starting from your saved answers. Enter keeps each one.")
+    except (OSError, ValueError):
+        pass
+    asked = []
+    i = 0
+    while i < len(QUESTIONS):
+        key, title, options, cond = QUESTIONS[i]
+        if cond and not cond(c):
+            i += 1
+            continue
+        if ask(key, title, options, c) == "back" and asked:
+            i = asked.pop()
+            continue
+        asked.append(i)
+        i += 1
+    print(f"\n{B}== Result =={R}")
+    show(c)
+    print(f"\n{D}Choices: " + ", ".join(f"{k}={c[k]}" for k in DEFAULTS) + R)
+    save(dumps(build(c)), ".json")
+    prev, _ = earlier_answers() if os.path.exists(ANSWERS) else ({}, None)
+    save_answers(dict(prev, **c))
+
+
+ANSWERS = os.path.join(HERE, "answers.json")
+FEATURES = os.path.join(HERE, "cache", "theme-features.json")
+SHAPE_OF = {}
+for _name, _glyphs in (("sharp", "\ue0b0\ue0b2\ue0b1\ue0b3"), ("round", "\ue0b4\ue0b6\ue0b5\ue0b7"),
+                       ("slanted", "\ue0b8\ue0ba\ue0bc\ue0be\ue0b9\ue0bb\ue0bd\ue0bf")):
+    for _g in _glyphs:
+        SHAPE_OF[_g] = _name
+
+
+def shape(glyph):
+    if not glyph or not glyph.strip():
+        return "flat"
+    return SHAPE_OF.get(glyph.strip()[0], "other")
+
+
+def features(cfg):
+    """The traits of a config, with the same keys as the build questions."""
+    blocks = cfg.get("blocks", [])
+    segs = [s for b in blocks for s in b.get("segments", [])]
+    bgs = {str(s.get("background", "")).lower() for s in segs if s.get("style") != "plain"
+           and s.get("background") not in (None, "", "transparent", "parentBackground")}
+    text = json.dumps(cfg, ensure_ascii=False)
+    nerd = any(0xE000 <= ord(ch) <= 0xF8FF or ord(ch) >= 0xF0000 for ch in text)
+    seps = [shape(s.get("powerline_symbol")) for s in segs if s.get("style") == "powerline"]
+    seps += [shape(s.get(k)) for s in segs if s.get("style") == "diamond"
+             for k in ("leading_diamond", "trailing_diamond") if s.get(k)]
+    seps = [x for x in seps if x != "flat"]
+    first = next((s for s in (blocks[0].get("segments", []) if blocks else []) if s.get("style") != "plain"), {})
+    tail = shape(first.get("leading_diamond") or blocks[0].get("leading_diamond") if blocks else "")
+    return {
+        "style": "lean" if not bgs else "classic" if len(bgs) == 1 else "rainbow",
+        "charset": "nerd" if nerd else "plain",
+        "time": "yes" if any(s.get("type") == "time" for s in segs) else "no",
+        "sep": max(set(seps), key=seps.count) if seps else "flat",
+        "tail": tail,
+        "lines": 1 + sum(1 for b in blocks[1:] if b.get("newline")),
+        "right": "yes" if any(b.get("alignment") == "right" or b.get("type") == "rprompt" for b in blocks) else "no",
+        "connect": "filled" if any(b.get("filler") for b in blocks) else "none",
+        "spacing": bool(blocks and blocks[0].get("newline")),
+        "transient": "transient_prompt" in cfg,
+    }
+
+
+def theme_features():
+    names = sorted(n for n in os.listdir(THEMES) if ".omp." in n)
+    try:
+        with open(FEATURES) as f:
+            cached = json.load(f)
+        if sorted(cached) == names:
+            return cached
+    except (OSError, ValueError):
+        pass
+    print(f"{D}Reading {len(names)} themes once...{R}")
+    out = {}
+    for n in names:
+        r = subprocess.run(["oh-my-posh", "config", "export", "-c", os.path.join(THEMES, n), "--format", "json"],
+                           env=ENV, capture_output=True, text=True)
+        try:
+            out[n] = features(json.loads(r.stdout))
+        except ValueError:
+            out[n] = None
+    out = {k: v for k, v in out.items() if v}
+    os.makedirs(os.path.dirname(FEATURES), exist_ok=True)
+    with open(FEATURES, "w") as f:
+        json.dump(out, f)
+    return out
+
+
+def earlier_answers():
+    """Saved answers, else the traits of the last saved config."""
+    try:
+        with open(ANSWERS) as f:
+            return json.load(f), "your saved answers"
+    except (OSError, ValueError):
+        pass
+    try:
+        with open(OUT) as f:
+            return features(json.load(f)), os.path.basename(OUT)
+    except (OSError, ValueError):
+        return {}, None
+
+
+def save_answers(a):
+    with open(ANSWERS, "w") as f:
+        json.dump(a, f, indent=2)
+
+
+FILTERS = [
+    ("style", "Prompt style", {"rainbow": "Rainbow: many colored backgrounds",
+                               "classic": "Classic: one background color",
+                               "lean": "Lean: no backgrounds"}),
+    ("charset", "Characters", {"nerd": "Nerd Font icons", "plain": "No Nerd Font glyphs"}),
+    ("lines", "Prompt height", {1: "One line", 2: "Two lines", 3: "Three lines or more"}),
+    ("right", "Right side", {"yes": "Has a right side", "no": "Left side only"}),
+    ("sep", "Separators", {"sharp": "Sharp", "round": "Round", "slanted": "Slanted", "flat": "Flat",
+                           "other": "Other shapes"}),
+    ("tail", "Prompt tails", {"flat": "Flat", "sharp": "Sharp", "round": "Round", "slanted": "Slanted",
+                              "other": "Other shapes"}),
+    ("time", "Time", {"yes": "Shows the time", "no": "No time"}),
+    ("connect", "Connection", {"filled": "Filled gap between left and right", "none": "Empty gap"}),
+    ("spacing", "Prompt spacing", {True: "Sparse: blank line before each prompt", False: "Compact"}),
+    ("transient", "Transient prompt", {True: "On", False: "Off"}),
+]
+
+
+def value_of(feat, key):
+    v = feat[key]
+    return min(v, 3) if key == "lines" else v
+
+
+def from_build(a):
+    """Map build answers to filter values."""
+    m = dict(a)
+    if "time" in m and m["time"] not in ("yes", "no"):
+        m["time"] = "yes" if m["time"] else "no"
+    if m.get("charset") in ("unicode", "ascii"):
+        m["charset"] = "plain"
+    if m.get("connect") in ("dotted", "solid"):
+        m["connect"] = "filled"
+    return m
+
+
+def narrow(feats):
+    """Ask the filter questions. Each answer narrows the themes for the next one."""
+    prev, source = earlier_answers()
+    prev = dict(from_build(prev), **prev.get("filter", {}))
+    if source:
+        print(f"Enter keeps the answer from {source}, marked with *.")
+    chosen, names = {}, sorted(feats)
+    for key, title, labels in FILTERS:
+        counts = {}
+        for n in names:
+            v = value_of(feats[n], key)
+            counts[v] = counts.get(v, 0) + 1
+        opts = [v for v in labels if counts.get(v)]
+        if len(opts) < 2:
+            continue
+        print(f"\n{B}== {title} =={R}  {D}{len(names)} themes left{R}")
+        for i, v in enumerate(opts, 1):
+            ex = next(n for n in names if value_of(feats[n], key) == v)
+            star = " *" if prev.get(key) == v else ""
+            print(f"\n{B}[{i}] {labels[v]}{star}{R}  {D}{counts[v]} themes, for example {ex}{R}")
+            show_file(os.path.join(THEMES, ex), only_current=True)
+        default = prev.get(key) if prev.get(key) in opts else None
+        hint = "Enter keeps *" if default is not None else "Enter for any"
+        while True:
+            a = input(f"\nChoose 1-{len(opts)}, a for any, {hint}, l to list themes now: ").strip().lower()
+            if a == "l":
+                return names, chosen
+            if a == "a" or (not a and default is None):
+                break
+            if not a:
+                a = str(opts.index(default) + 1)
+            if a.isdigit() and 1 <= int(a) <= len(opts):
+                chosen[key] = opts[int(a) - 1]
+                names = [n for n in names if value_of(feats[n], key) == chosen[key]]
+                break
+    return names, chosen
+
+
+def gallery():
+    feats = theme_features()
+    names = sorted(feats)
+    if input(f"\nNarrow the {len(names)} themes with questions first? [Y/n] ").strip().lower() != "n":
+        names, chosen = narrow(feats)
+        if chosen:
+            prev = earlier_answers()[0] if os.path.exists(ANSWERS) else {}
+            save_answers(dict(prev, filter=chosen))
+    shown, page, size = names, 0, 8
+    while True:
+        start = page * size
+        for n, name in enumerate(shown[start:start + size], start + 1):
+            print(f"\n{B}[{n}] {name}{R}")
+            show_file(os.path.join(THEMES, name), only_current=True)
+        print(f"\n{D}{start + 1}-{min(start + size, len(shown))} of {len(shown)}.{R}")
+        a = input("Number to pick, Enter for next page, p for previous, /text to filter, q to quit: ").strip()
+        if a == "q":
+            return
+        if a == "p":
+            page = max(0, page - 1)
+        elif a.startswith("/"):
+            shown = [n for n in names if a[1:].lower() in n.lower()] or names
+            page = 0
+        elif a.isdigit() and 1 <= int(a) <= len(shown):
+            path = os.path.join(THEMES, shown[int(a) - 1])
+            with open(path) as f:
+                save(f.read(), os.path.splitext(path)[1])
+            return
+        elif not a:
+            page = page + 1 if start + size < len(shown) else 0
+
+
+def main():
+    print(f"Previews render in {CWD}, with one background job and a zero exit status.")
+    print("[1] Build a prompt from your draft, question by question (like p10k configure)")
+    print("[2] Browse the bundled themes")
+    a = input("Choose 1 or 2: ").strip()
+    gallery() if a == "2" else wizard()
+    if os.path.exists(TMP):
+        os.remove(TMP)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        print()
