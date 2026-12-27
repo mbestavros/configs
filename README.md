@@ -17,6 +17,16 @@ cd configs
 - If a dotfile already has a conflicting setting, it skips that module and tells you why. Use `--force` to install it anyway.
 - To remove the blocks, run `./setup.sh uninstall`.
 
+## Check this machine
+
+```sh
+./setup.sh doctor          # add --diff to see the exact lines
+```
+
+`doctor` changes nothing. It shows the commit that is installed, each installed file that is out of date, and each dotfile block that would change. Then it checks the login shell, the git name and email, the SSH key, and the GitHub login. It exits 0 when each step is done and 1 when a step needs action.
+
+To see what other settings would change, give them to doctor, for example `./setup.sh doctor --modules "zsh git vim tmux"`.
+
 ## Choose what to install
 
 Default modules: `zsh git vim`. Opt-in modules: `tmux ssh ssh-agent ghostty zed vscode skills`.
@@ -78,6 +88,7 @@ Put settings for one machine in `~/.zshrc.local`. See `zsh/zshrc.local.example`.
 
 ```sh
 tests/configs_test.sh                       # skips a test when a tool is missing
+tests/setup_test.sh                         # doctor, with fake dscl, getent, and gh
 MBC_REQUIRE_ALL=1 tests/configs_test.sh     # fails instead of skips
 MBC_TEST_BASH=/bin/bash tests/configs_test.sh   # runs setup.sh with macOS bash 3.2
 shellcheck setup.sh lib/*.sh tests/*.sh

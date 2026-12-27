@@ -6,14 +6,16 @@ This repo holds shared configs for zsh, git, vim, tmux, ssh, and some apps. `./s
 
 | Task | Command |
 |---|---|
-| Run the tests | `tests/configs_test.sh` |
-| Preview an install | `./setup.sh configs --diff </dev/null` |
+| Run the tests | `tests/configs_test.sh` and `tests/setup_test.sh` |
+| Check this machine | `./setup.sh doctor` |
+| Preview an install | `./setup.sh doctor --diff`, with the settings options for other settings |
 | Check shell syntax | `bash -n setup.sh lib/*.sh` |
 | Lint the scripts | `shellcheck setup.sh lib/*.sh tests/*.sh` |
-| Test with macOS bash 3.2 | `MBC_TEST_BASH=/bin/bash tests/configs_test.sh` |
+| Test with macOS bash 3.2 | `MBC_TEST_BASH=/bin/bash tests/configs_test.sh` (and `tests/setup_test.sh`) |
 
 The tests use a temporary `HOME`. They do not change the real dotfiles.
 
+- The shared test helpers are in `tests/lib.sh`.
 - A test prints `skip:` when a tool that it needs is missing. Use `need TOOL` in a new test that needs a tool.
 - If `shellcheck` is not installed, run it with `uvx --from shellcheck-py shellcheck`.
 - CI (`.github/workflows/test.yml`) runs the lint and the tests with `MBC_REQUIRE_ALL=1`. A new tool that the tests need must be installed in the workflow.

@@ -12,9 +12,11 @@ waits for him.
 
 ## Ready
 
-1. [0004](proposals/0004-guided-setup.md#phase-1-one-entry-point-and-doctor-accepted)
-   phase 1 step 3: `setup.sh doctor`.
+None.
 
 ## Blocked
 
-None.
+- [0004](proposals/0004-guided-setup.md#phase-1-one-entry-point-and-doctor-accepted)
+  phase 1 step 4 (greeting): waits for Q2.
+- [0004](proposals/0004-guided-setup.md#phase-2-guided-setup-accepted)
+  phase 2: waits for Q3 and Q4.

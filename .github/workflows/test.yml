@@ -36,10 +36,14 @@ jobs:
         run: shellcheck setup.sh lib/*.sh tests/*.sh
 
       - name: Tests
-        run: tests/configs_test.sh
+        run: |
+          tests/configs_test.sh
+          tests/setup_test.sh
 
       - name: Tests with /bin/bash 3.2
         if: runner.os == 'macOS'
         env:
           MBC_TEST_BASH: /bin/bash
-        run: tests/configs_test.sh
+        run: |
+          tests/configs_test.sh
+          tests/setup_test.sh
