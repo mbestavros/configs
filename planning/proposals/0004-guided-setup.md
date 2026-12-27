@@ -88,7 +88,7 @@ Each step has two functions. `check_<step>` reads state only and prints one stat
 
 | Step | Check | Apply, after Mark says yes |
 |---|---|---|
-| `packages` | A package manager exists. No package from the list is missing. | Added in phase 3, from [0003](0003-brewfile.md). |
+| `packages` (phase 3) | A package manager exists. No package from the list is missing. | Added in phase 3, from [0003](0003-brewfile.md). |
 | `shell` | The login shell is zsh (`dscl` on macOS, `getent passwd` on Linux). | Run `chsh -s "$(command -v zsh)"`. |
 | `configs` | `lib/configs.sh check` exits 0. | Show the plan from `lib/configs.sh install --dry-run`. Run `lib/configs.sh install`. |
 | `git` | `user.name` and `user.email` are set in the global config. | Ask for the values. Write them with `git config --global`, outside the mbconfigs block. |
@@ -114,7 +114,9 @@ A step that needs action shows its state and the commands, then asks:
 - `n` skips the step for this run. `s` saves the step in `SKIP_STEPS` in `install.conf`. Doctor shows a saved skip as `skipped`, not as a problem.
 - `d` shows the details, for example the `--diff` output.
 - `q` stops. The steps that are done stay done.
-- Before a `sudo` command, setup asks a second time and shows the full command. `--yes` does not answer this question.
+- Before a `sudo` command, setup asks a second time and shows the full command. `--yes` does not answer this question. A no to this question skips the step. The `shell` step uses `sudo` only to add zsh to `/etc/shells`.
+- `uninstall` is not a step. It keeps a yes or no question, with no as the default.
+- With `--yes`, `./setup.sh configs` runs the install with no check and no question, as `install.sh` did.
 
 At the end, setup prints a summary table: each step and its result (`done`, `changed`, `skipped`, `failed`). Then it lists the manual steps that remain, for example "Add the SSH public key to GitHub."
 
@@ -195,11 +197,11 @@ The marked blocks and generated files name `setup.sh` in place of `install.sh`. 
 3. [x] Add `setup.sh doctor` with the checks of each step except `packages`. Files: `setup.sh`, `tests/setup_test.sh`, the workflow. Done when: doctor exits 0 after an install in a temp `HOME` with fake tools, and 1 when a check fails. Documents: README.md, AGENTS.md (Commands table, the preview command).
 4. [x] Add the commit check to the greeting. Files: `zsh/greeting.zsh`, `tests/configs_test.sh`. Done when: a test prints the line after a new commit in a temp clone, and the check takes less than 1 ms (measure with `$EPOCHREALTIME`). Documents: README.md.
 
-### Phase 2: guided setup (accepted)
+### Phase 2: guided setup (done)
 
-1. [ ] Add the step loop, the prompt, the summary, `SKIP_STEPS`, and `save`. Add the steps `shell`, `configs`, `git`, `ssh`, and `github`. The prompt of phase 1 for `configs` and `uninstall` becomes the full prompt. Files: `setup.sh`, `lib/configs.sh`. Done when: `./setup.sh </dev/null` in a temp `HOME` lists each step and changes nothing.
-2. [ ] Tests: each answer (`y`, `n`, `s`, `d`, `q`), a step that is done, a second run, and a `sudo` prompt. Command: `tests/setup_test.sh`.
-3. [ ] Documents: README.md (a "New machine" section first), AGENTS.md (the rule that `setup.sh` asks before each change), install.conf.example (`SKIP_STEPS`).
+1. [x] Add the step loop, the prompt, the summary, `SKIP_STEPS`, and `save`. Add the steps `shell`, `configs`, `git`, `ssh`, and `github`. The prompt of phase 1 for `configs` and `uninstall` becomes the full prompt. Files: `setup.sh`, `lib/configs.sh`. Done when: `./setup.sh </dev/null` in a temp `HOME` lists each step and changes nothing.
+2. [x] Tests: each answer (`y`, `n`, `s`, `d`, `q`), a step that is done, a second run, and a `sudo` prompt. Command: `tests/setup_test.sh`.
+3. [x] Documents: README.md (a "New machine" section first), AGENTS.md (the rule that `setup.sh` asks before each change), install.conf.example (`SKIP_STEPS`).
 
 ### Phase 3: packages (proposed)
 

@@ -43,7 +43,7 @@ test_plan_changes_nothing() {
   check 'cmp -s "$HOME/.zshrc" "$T/orig/.zshrc"' "dry run changed .zshrc"
   check 'grep -q "~/.zshrc  *add the block at the bottom" "$T/out"' "dry run did not list the planned change"
   check '! grep -q "^      +" "$T/out"' "dry run showed a diff without --diff"
-  check 'grep -q "nothing will change" "$T/out"' "dry run title missing"
+  check 'grep -q "Continue?" "$T/out"' "no question after the plan"
   run_plan --diff --modules zsh
   check 'grep -q "^      +.*init.zsh" "$T/out"' "--diff did not show the lines"
   check '! grep -qE "^ *(---|[+][+][+]) " "$T/out"' "output shows raw diff headers"
@@ -54,8 +54,9 @@ test_setup_asks_before_change() {
   setup
   printf 'n\n' | setup_sh configs --modules zsh
   check 'cmp -s "$HOME/.zshrc" "$T/orig/.zshrc"' "answer n changed .zshrc"
-  check 'grep -q "Install these changes? \[Y/n\]" "$T/out"' "no question before the install"
-  check 'grep -q "^Nothing was changed" "$T/out"' "answer n did not say that nothing changed"
+  check 'grep -q "~/.zshrc  *add the block at the bottom" "$T/out"' "no plan before the question"
+  check 'grep -q "Continue?  \[Y\]es" "$T/out"' "no question before the install"
+  check 'grep -q "configs  *skipped" "$T/out"' "answer n is not in the summary"
   printf '\n' | setup_sh configs --modules zsh
   check '[ "$(count_marks "$HOME/.zshrc")" = 1 ]' "an empty answer did not install"
   printf '\n' | setup_sh uninstall
@@ -67,10 +68,12 @@ test_setup_asks_before_change() {
 
 test_setup_rejects_bad_arguments() {
   setup
-  setup_sh
-  check 'grep -q "give a command" "$T/out"' "accepted no command"
   setup_sh bogus
-  check 'grep -q "unknown command: bogus" "$T/out"' "accepted an unknown command"
+  check 'grep -q "unknown step or command: bogus" "$T/out"' "accepted an unknown command"
+  setup_sh doctor git
+  check 'grep -q "cannot go with other steps" "$T/out"' "accepted doctor with a step"
+  setup_sh git --yes
+  check 'grep -q "only with configs and uninstall" "$T/out"' "accepted --yes with git"
   setup_sh configs --bogus
   check 'grep -q "unknown option: --bogus" "$T/out"' "accepted an unknown option"
   setup_sh configs --modules

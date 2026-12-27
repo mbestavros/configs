@@ -11,7 +11,7 @@ BEGIN_MARK='>>> mbconfigs >>>'
 END_MARK='<<< mbconfigs <<<'
 STAMP=$(date +%Y%m%d-%H%M%S)
 KNOWN_MODULES="zsh git vim tmux ssh ssh-agent ghostty zed vscode skills"
-CONF_KEYS="MBC_DIR MODULES GREETING GIT_SSH_PUSH SSH_KEY SSH_AGENT_SOCK SSH_AGENT_ONLY_REMOTE ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS SKILL_DIRS"
+CONF_KEYS="MBC_DIR MODULES GREETING GIT_SSH_PUSH SSH_KEY SSH_AGENT_SOCK SSH_AGENT_ONLY_REMOTE ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS SKILL_DIRS SKIP_STEPS"
 PATH_KEYS="MBC_DIR SSH_KEY SSH_AGENT_SOCK ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS"
 
 usage() {
@@ -27,6 +27,8 @@ Actions:
   check                Compare the installed configs with the clone. Exit 0
                        when they match, 1 when an install would change a file.
   settings             Print the resolved settings as KEY=value lines.
+  save                 Write MBC_DIR/install.conf with the settings. Change
+                       nothing else.
 
 Options:
   -n, --dry-run        Show the changes. Change nothing.
@@ -63,13 +65,16 @@ case $(uname -s) in
   *) VSCODE_SETTINGS="$XDG/Code/User/settings.json" ;;
 esac
 SKILL_DIRS="$HOME/.claude/skills"
+# setup.sh reads and saves SKIP_STEPS. The engine only keeps it in install.conf.
+# shellcheck disable=SC2034
+SKIP_STEPS=""
 
 # ---Arguments---
 DRY_RUN=0 DIFF=0 FORCE=0 CONFIG_FILE=""
 OVERRIDES=()
 ACTION=${1:-}
 case $ACTION in
-  install|uninstall|check|settings) shift ;;
+  install|uninstall|check|settings|save) shift ;;
   -h|--help) usage; exit 0 ;;
   *) usage >&2; die "unknown action: $ACTION" ;;
 esac
@@ -452,7 +457,7 @@ rm -f "$tmp"
 # ---Copy files to MBC_DIR---
 # copy_files DIR: write the config fragments and the generated files to DIR.
 copy_files() {
-  local dir=$1 d key
+  local dir=$1 d
   for d in zsh git vim tmux ssh skills; do
     rm -rf "${dir:?}/$d"
     cp -R "$REPO_DIR/$d" "$dir/$d"
@@ -483,11 +488,23 @@ copy_files() {
     printf 'MBC_SSH_AGENT_ONLY_REMOTE=%q\n' "$SSH_AGENT_ONLY_REMOTE"
   } > "$dir/settings.zsh"
 
+  write_conf "$dir"
+}
+
+write_conf() {
+  local key
   {
     printf '# Saved by setup.sh. Edit and run ./setup.sh configs again to apply.\n'
     for key in $CONF_KEYS; do printf '%s=%q\n' "$key" "${!key}"; done
-  } > "$dir/install.conf"
+  } > "$1/install.conf"
 }
+
+if [ "$ACTION" = save ]; then
+  mkdir -p "$MBC_DIR"
+  [ -f "$MBC_DIR/.mbconfigs" ] || touch "$MBC_DIR/.mbconfigs"
+  write_conf "$MBC_DIR"
+  exit 0
+fi
 
 # ---Dotfile blocks---
 dotfile_blocks() {
@@ -653,12 +670,15 @@ compare_files() {
   done < <(diff -rq -x backups -x .mbconfigs "$MBC_DIR" "$1" 2>/dev/null || true)
 }
 
+# A save writes only install.conf. Each install also writes settings.zsh.
+installed() { [ -f "$MBC_DIR/.mbconfigs" ] && [ -f "$MBC_DIR/settings.zsh" ]; }
+
 check() {
   local commit when tmp
   printf 'mbconfigs check\n\n'
   row "Install to" "$(short "$MBC_DIR")"
   commit=$(record commit)
-  if [ ! -f "$MBC_DIR/.mbconfigs" ]; then
+  if ! installed; then
     row "Installed from" "not installed"
   elif [ -z "$commit" ]; then
     row "Installed from" "unknown"
@@ -672,7 +692,7 @@ check() {
   [ -z "$SKIPPED" ] || row "Skipped" "$SKIPPED (see warnings)"
 
   section "Installed files"
-  if [ ! -f "$MBC_DIR/.mbconfigs" ]; then
+  if ! installed; then
     planned "$MBC_DIR" "not installed"
   else
     tmp=$(mktemp -d)

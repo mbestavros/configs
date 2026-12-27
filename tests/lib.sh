@@ -33,7 +33,13 @@ need() {
 # it, so that run_tests can show it for a failed test.
 keep_output() { cp "$T/out" "$LAST_OUT" 2>/dev/null || : > "$LAST_OUT"; }
 
-setup_sh() { ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$SETUP" "$@" >"$T/out" 2>&1; }
+# setup_sh ARG...: run setup.sh. A test gives answers through a pipe. With no
+# pipe, the input is empty, so that setup never waits or makes a change.
+setup_sh() {
+  if [ -p /dev/stdin ]; then ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$SETUP" "$@" >"$T/out" 2>&1
+  else ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$SETUP" "$@" >"$T/out" 2>&1 </dev/null
+  fi
+}
 engine() { ${MBC_TEST_BASH:-bash} "$REPO_DIR/lib/configs.sh" "$@" >"$T/out" 2>&1; }
 
 run_tests() {

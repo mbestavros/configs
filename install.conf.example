@@ -52,3 +52,8 @@ VSCODE_SETTINGS="$HOME/Library/Application Support/Code/User/settings.json"
 # agent, add its folder. Links in a folder that you remove stay; delete them
 # by hand or run with skills off before you remove the folder.
 SKILL_DIRS="$HOME/.claude/skills"
+
+# setup.sh: the steps to skip. "skip always" at a setup question adds the
+# step here. Doctor shows these steps as skipped, not as problems.
+#   shell configs git ssh github
+SKIP_STEPS=""

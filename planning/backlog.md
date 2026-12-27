@@ -10,8 +10,7 @@ waits for him.
 
 ## Ready
 
-1. [0004](proposals/0004-guided-setup.md#phase-2-guided-setup-accepted)
-   phase 2: the guided setup.
+None.
 
 ## Blocked
 

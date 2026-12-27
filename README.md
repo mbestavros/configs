@@ -1,15 +1,37 @@
 # configs
 ⚙ The configuration files I use in all my everyday tools: terminal, text editor, etc. These will evolve alongside my current tool set.
 
-## Install
+## New machine
 
 ```sh
 git clone https://github.com/mbestavros/configs.git
 cd configs
+./setup.sh
+```
+
+`./setup.sh` is the only entry point. It runs each step in order:
+
+| Step | Done when | Change, after you say yes |
+|---|---|---|
+| `shell` | zsh is the login shell | `chsh -s` to zsh. If zsh is not in `/etc/shells`, it first asks again before it adds zsh with `sudo`. |
+| `configs` | The installed configs match the clone | Install the config modules (see Install) |
+| `git` | `user.name` and `user.email` are set | Asks for each value and writes it with `git config --global` |
+| `ssh` | The key at `SSH_KEY` exists | `ssh-keygen -t ed25519`. Shows the public key for you to add to GitHub. |
+| `github` | `gh auth status` succeeds (skipped if `gh` is not installed) | `gh auth login` |
+
+A step that is done prints one line. A step that needs action shows its state and the commands, then asks: `[Y]es [n]o [s]kip always [d]etails [q]uit`. "Skip always" saves the step in `SKIP_STEPS` in `install.conf`. At the end, setup shows a summary and the manual steps that remain.
+
+- Run it again at any time. It asks only about the steps that need action.
+- To run some steps only, name them: `./setup.sh git ssh`.
+- If the input ends, for example with `./setup.sh </dev/null`, each question gets the answer no and nothing changes.
+
+## Install
+
+```sh
 ./setup.sh configs       # list the changes, then ask; add --diff to see the exact lines
 ```
 
-`./setup.sh` is the only entry point. `./setup.sh configs` copies the config fragments to `~/.config/mbconfigs` and adds a marked block to each dotfile that loads them. It does not replace your dotfiles. Your own settings stay in your files and override the shared ones.
+`./setup.sh configs` copies the config fragments to `~/.config/mbconfigs` and adds a marked block to each dotfile that loads them. It does not replace your dotfiles. Your own settings stay in your files and override the shared ones.
 
 - Your dotfiles point at `~/.config/mbconfigs`, not at the clone. You can move or delete the clone after install.
 - To update, pull the repo and run `./setup.sh configs` again. It replaces each block in place. Add `--yes` to install with no question.

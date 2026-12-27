@@ -8,6 +8,7 @@ This repo holds shared configs for zsh, git, vim, tmux, ssh, and some apps. `./s
 |---|---|
 | Run the tests | `tests/configs_test.sh` and `tests/setup_test.sh` |
 | Check this machine | `./setup.sh doctor` |
+| Guided setup, with no changes | `./setup.sh </dev/null` |
 | Preview an install | `./setup.sh doctor --diff`, with the settings options for other settings |
 | Check shell syntax | `bash -n setup.sh lib/*.sh` |
 | Lint the scripts | `shellcheck setup.sh lib/*.sh tests/*.sh` |
@@ -23,7 +24,7 @@ The tests use a temporary `HOME`. They do not change the real dotfiles.
 
 ## Safety
 
-- `./setup.sh configs --yes` and `./setup.sh uninstall --yes` change the real dotfiles on this machine. Run them only when the user asks. Otherwise, show the preview output and give the command. With `</dev/null`, setup answers no to each question and changes nothing.
+- `./setup.sh` changes this machine after each yes: the login shell, the dotfiles, the git config, the SSH key, and the GitHub login. Run it only with `</dev/null` unless the user asks. `./setup.sh configs --yes` and `./setup.sh uninstall --yes` change the real dotfiles with no question. Run them only when the user asks. Otherwise, show the preview output and give the command. With `</dev/null`, setup answers no to each question and changes nothing.
 - Do not edit files in `~/.config/mbconfigs`. The installer replaces them on each run. Change the repo and reinstall.
 - A tmux check or test must not start a server on the user's default socket. Use `tmux -S` with a path in a temp directory, and remove it after.
 
@@ -34,6 +35,8 @@ The tests use a temporary `HOME`. They do not change the real dotfiles.
 - Add or update a test in `tests/` for each change in behavior.
 - Output uses `section`, `row`, `note`, and `warn` from `lib/output.sh`. Do not print with `echo`.
 - `lib/configs.sh` is the config engine. It never asks a question. `setup.sh` runs it as a separate process and asks before each change.
+- A setup step has `check_`, `plan_`, `details_`, and `apply_` functions in `setup.sh`. `check_` reads state only. `apply_` runs only after a yes. Ask a second time before each `sudo` command.
+- A test of a setup step uses the fakes in `tests/setup_test.sh`. A test must never run the real `chsh`, `ssh-keygen`, `gh auth login`, or `sudo`. `setup_sh` in `tests/lib.sh` gives an empty input when the test does not pipe answers.
 
 ### Add an installer module
 

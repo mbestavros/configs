@@ -7,23 +7,40 @@ REPO_DIR=$(cd "$(dirname "$0")" && pwd -P)
 # shellcheck source=lib/output.sh
 . "$REPO_DIR/lib/output.sh"
 
+STEPS="shell configs git ssh github"
+# The tests use another file.
+SHELLS_FILE=${MBC_SHELLS_FILE:-/etc/shells}
+
 usage() {
   cat <<'EOF'
-Usage: ./setup.sh COMMAND [options]
+Usage: ./setup.sh [STEP...] [options]
+       ./setup.sh doctor [options]
+       ./setup.sh uninstall [options]
 
-Commands:
+With no step, run each step in order: shell configs git ssh github.
+A step that is done prints one line. A step that needs action shows its
+state and the commands, then asks:
+  [Y]es  [n]o  [s]kip always  [d]etails  [q]uit
+"skip always" saves the step in SKIP_STEPS in install.conf.
+
+Steps:
+  shell                Make zsh the login shell.
   configs              Copy the config fragments to MBC_DIR (default
                        ~/.config/mbconfigs) and add a marked block to each
-                       dotfile that loads them. Show the changes, then ask.
-                       Run it again to update. The clone can move after.
-  uninstall            Remove the marked blocks and the skill links. Show the
-                       changes, then ask.
+                       dotfile that loads them. Run it again to update.
+  git                  Set user.name and user.email.
+  ssh                  Make the SSH key at SSH_KEY.
+  github               Log in with gh. Skipped if gh is not installed.
+
+Commands:
   doctor               Check each step. Change nothing. Exit 0 when each step
                        is done, 1 when a step needs action. The options show
                        what an install with other settings would change.
+  uninstall            Remove the marked blocks and the skill links. Show the
+                       changes, then ask.
 
 Options:
-  -y, --yes            Make the changes. Ask nothing.
+  -y, --yes            Ask nothing. Only for configs and uninstall.
       --diff           Also show the exact lines that change in each file.
   -f, --force          Install modules even if they conflict with existing
                        settings. Replace app configs that differ (with backup).
@@ -41,35 +58,54 @@ See install.conf.example for all settings.
 EOF
 }
 
-COMMAND="" YES=0
+in_list() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
+
+COMMAND="" ONLY="" YES=0
 ENGINE_OPTS=()
+# The options that say where the settings are. save gets only these.
+WHERE_OPTS=()
 while [ $# -gt 0 ]; do
   case $1 in
     -y|--yes) YES=1 ;;
     --diff|-f|--force) ENGINE_OPTS+=("$1") ;;
-    -c|--config|-d|--dir|-m|--modules|-s|--set)
+    -c|--config|-d|--dir)
+      [ $# -ge 2 ] || die "$1 needs a value"
+      ENGINE_OPTS+=("$1" "$2"); WHERE_OPTS+=("$1" "$2"); shift ;;
+    -m|--modules|-s|--set)
       [ $# -ge 2 ] || die "$1 needs a value"
       ENGINE_OPTS+=("$1" "$2"); shift ;;
     -h|--help) usage; exit 0 ;;
     -*) usage >&2; die "unknown option: $1" ;;
-    *) [ -z "$COMMAND" ] || die "give one command, not: $COMMAND $1"; COMMAND=$1 ;;
+    doctor|uninstall)
+      [ -z "$COMMAND$ONLY" ] || die "$1 cannot go with other steps or commands"
+      COMMAND=$1 ;;
+    *)
+      [ -z "$COMMAND" ] || die "$COMMAND cannot go with other steps or commands"
+      in_list "$1" "$STEPS" || { usage >&2; die "unknown step or command: $1"; }
+      ONLY="${ONLY:+$ONLY }$1" ;;
   esac
   shift
 done
-
-[ "$YES" = 0 ] || case $COMMAND in configs|uninstall) ;; *) die "--yes works only with configs and uninstall" ;; esac
+if [ "$YES" = 1 ] && [ "$COMMAND" != uninstall ] && [ "$ONLY" != configs ]; then
+  die "--yes works only with configs and uninstall"
+fi
 
 engine() { "$BASH" "$REPO_DIR/lib/configs.sh" "$@" ${ENGINE_OPTS[@]+"${ENGINE_OPTS[@]}"}; }
 
+# read_answer: read one line into ANSWER. Return 1 at the end of the input.
+read_answer() {
+  ANSWER=""
+  IFS= read -r ANSWER || { printf '\n'; return 1; }
+  [ -t 0 ] || printf '%s\n' "$ANSWER"
+}
+
 # ask QUESTION y|n: return 0 for yes. An empty answer gives the default.
-# The end of the input gives no.
 ask() {
-  local answer hint="[Y/n]"
+  local hint="[Y/n]"
   [ "$2" = y ] || hint="[y/N]"
   printf '\n%s %s ' "$1" "$hint"
-  IFS= read -r answer || { printf '\n'; return 1; }
-  [ -t 0 ] || printf '%s\n' "$answer"
-  case ${answer:-$2} in [yY]|[yY][eE][sS]) return 0 ;; esac
+  read_answer || return 1
+  case ${ANSWER:-$2} in [yY]|[yY][eE][sS]) return 0 ;; esac
   return 1
 }
 
@@ -85,9 +121,20 @@ confirm() {
   fi
 }
 
+SSH_KEY="" SKIP_STEPS=""
+load_settings() {
+  local settings
+  settings=$(engine settings) || exit 1
+  eval "$(printf '%s\n' "$settings" | grep -E '^(SSH_KEY|SKIP_STEPS)=')"
+}
+
 # ---Steps---
 # check_STEP sets STATUS and returns 0 when the step is done, 1 when it needs
-# action, and 2 when it does not apply.
+# action, and 2 when it does not apply. plan_STEP shows the commands,
+# details_STEP shows more state, and apply_STEP makes the change. apply_STEP
+# returns 2 when Mark says no to a second question.
+MANUAL=""
+manual() { MANUAL="${MANUAL}$1"$'\n'; }
 
 login_shell() {
   local user=${USER:-$(id -un)}
@@ -106,6 +153,36 @@ check_shell() {
     *) STATUS="the login shell is $sh"; return 1 ;;
   esac
 }
+zsh_listed() { grep -qx "$1" "$SHELLS_FILE" 2>/dev/null; }
+plan_shell() {
+  local zsh
+  zsh=$(command -v zsh) || { note "zsh is not installed. Install it first."; return 0; }
+  zsh_listed "$zsh" || row "Will run" "sudo tee -a $SHELLS_FILE (adds $zsh)"
+  row "Will run" "chsh -s $zsh"
+}
+details_shell() {
+  local zsh
+  row "Login shell" "$(login_shell)"
+  if zsh=$(command -v zsh); then
+    row "zsh" "$zsh"
+    if zsh_listed "$zsh"; then row "$SHELLS_FILE" "lists $zsh"
+    else row "$SHELLS_FILE" "does not list $zsh"
+    fi
+  else
+    row "zsh" "not installed"
+  fi
+}
+apply_shell() {
+  local zsh
+  zsh=$(command -v zsh) || { warn "zsh is not installed. Install it, then run ./setup.sh shell."; return 1; }
+  if ! zsh_listed "$zsh"; then
+    row "Needs sudo" "printf '%s\\n' $zsh | sudo tee -a $SHELLS_FILE"
+    ask "  Run this command with sudo?" n || return 2
+    printf '%s\n' "$zsh" | sudo tee -a "$SHELLS_FILE" >/dev/null || return 1
+  fi
+  chsh -s "$zsh" || return 1
+  manual "Open a new terminal to use zsh as the login shell."
+}
 
 # CONFIGS_RC: the exit code of a check that already ran.
 check_configs() {
@@ -114,6 +191,15 @@ check_configs() {
   if [ "$rc" = 0 ]; then STATUS="the installed configs match the clone"
   else STATUS="an install would change files"; return 1
   fi
+}
+plan_configs() {
+  engine check | sed '1,2d; /^To /d' || true
+  row "Will run" "lib/configs.sh install${ENGINE_OPTS[*]+ ${ENGINE_OPTS[*]}}"
+}
+details_configs() { engine install --dry-run --diff || true; }
+apply_configs() {
+  engine install || return 1
+  manual "Start a new shell to load the configs: exec zsh"
 }
 
 check_git() {
@@ -126,11 +212,45 @@ check_git() {
   else STATUS="$missing not set"; return 1
   fi
 }
+plan_git() { row "Will run" "git config --global for user.name and user.email. Asks for each value."; }
+details_git() {
+  local key
+  for key in user.name user.email; do
+    row "$key" "$(git config --global --includes "$key" 2>/dev/null || printf 'not set')"
+  done
+}
+apply_git() {
+  local key cur
+  command -v git >/dev/null || { warn "git is not installed."; return 1; }
+  for key in user.name user.email; do
+    cur=$(git config --global --includes "$key" 2>/dev/null || true)
+    printf '  %s%s: ' "$key" "${cur:+ [$cur]}"
+    read_answer || return 1
+    ANSWER=${ANSWER:-$cur}
+    [ -n "$ANSWER" ] || { warn "$key is empty. It was not set."; return 1; }
+    [ "$ANSWER" = "$cur" ] || git config --global "$key" "$ANSWER"
+  done
+}
 
 check_ssh() {
   if [ -f "$SSH_KEY" ]; then STATUS="$(short "$SSH_KEY") exists"
   else STATUS="no key at $(short "$SSH_KEY")"; return 1
   fi
+}
+plan_ssh() { row "Will run" "ssh-keygen -t ed25519 -f $(short "$SSH_KEY")"; }
+details_ssh() {
+  row "Key" "$(short "$SSH_KEY"). Set SSH_KEY to use another key."
+  note "ssh-keygen asks for a passphrase. The ssh-agent module keeps the key loaded."
+}
+apply_ssh() {
+  local dir
+  command -v ssh-keygen >/dev/null || { warn "ssh-keygen is not installed."; return 1; }
+  dir=$(dirname "$SSH_KEY")
+  [ -d "$dir" ] || { mkdir -p "$dir"; chmod 700 "$dir"; }
+  ssh-keygen -t ed25519 -f "$SSH_KEY" || return 1
+  printf '\nPublic key (%s):\n' "$(short "$SSH_KEY.pub")"
+  cat "$SSH_KEY.pub"
+  manual "Add the public key in $(short "$SSH_KEY.pub") to GitHub: https://github.com/settings/keys"
 }
 
 check_github() {
@@ -139,25 +259,27 @@ check_github() {
   else STATUS="not logged in to github.com"; return 1
   fi
 }
+plan_github() { row "Will run" "gh auth login. Answer its questions."; }
+details_github() { gh auth status --hostname github.com 2>&1 | sed 's/^/  /' || true; }
+apply_github() { gh auth login; }
 
-STEPS="shell configs git ssh github"
-
-load_settings() {
-  local settings
-  settings=$(engine settings) || exit 1
-  eval "$(printf '%s\n' "$settings" | grep '^SSH_KEY=')"
+# run_check STEP: set STATUS and RC. RC 3 is a skip that Mark saved.
+run_check() {
+  RC=0
+  if in_list "$1" "$SKIP_STEPS"; then STATUS="saved in SKIP_STEPS"; RC=3; return 0; fi
+  "check_$1" || RC=$?
 }
 
 doctor() {
-  local step rc need=0
+  local step need=0
   load_settings
   CONFIGS_RC=0; engine check || CONFIGS_RC=$?
   section "Steps"
   for step in $STEPS; do
-    rc=0; "check_$step" || rc=$?
-    case $rc in
+    run_check "$step"
+    case $RC in
       0) row "$step" "done: $STATUS" ;;
-      2) row "$step" "skipped: $STATUS" ;;
+      2|3) row "$step" "skipped: $STATUS" ;;
       *) row "$step" "needs action: $STATUS"; need=$((need + 1)) ;;
     esac
   done
@@ -169,10 +291,85 @@ doctor() {
   exit 1
 }
 
+# save_skip STEP: add STEP to SKIP_STEPS in install.conf.
+save_skip() {
+  SKIP_STEPS="${SKIP_STEPS:+$SKIP_STEPS }$1"
+  "$BASH" "$REPO_DIR/lib/configs.sh" save ${WHERE_OPTS[@]+"${WHERE_OPTS[@]}"} --set SKIP_STEPS="$SKIP_STEPS" >/dev/null
+}
+
+# prompt_step STEP: ask until the answer is y, n, s, or q, and set CHOICE.
+# The end of the input gives n.
+prompt_step() {
+  while :; do
+    printf '  Continue?  [Y]es  [n]o  [s]kip always  [d]etails  [q]uit '
+    read_answer || { CHOICE=n; return 0; }
+    case ${ANSWER:-y} in
+      [yY]|[yY][eE][sS]) CHOICE=y; return 0 ;;
+      [nN]|[nN][oO]) CHOICE=n; return 0 ;;
+      [sS]) CHOICE=s; return 0 ;;
+      [qQ]) CHOICE=q; return 0 ;;
+      [dD]) "details_$1"; flush_section; printf '\n' ;;
+      *) printf '  Answer y, n, s, d, or q.\n' ;;
+    esac
+  done
+}
+
+RESULTS=""
+result() { RESULTS="${RESULTS}$1 $2"$'\n'; }
+result_of() {
+  printf '%s' "$RESULTS" | awk -v s="$1" '$1 == s { r = $2 } END { print (r == "" ? "not run" : r) }'
+}
+
+# run_step STEP LABEL: check, ask, apply, and check again. Return 1 to stop.
+run_step() {
+  local step=$1 label=$2 rc
+  run_check "$step"
+  case $RC in
+    0) printf '%s  done: %s\n' "$label" "$STATUS"; result "$step" "done"; return 0 ;;
+    2|3) printf '%s  skipped: %s\n' "$label" "$STATUS"; result "$step" skipped; return 0 ;;
+  esac
+  printf '\n%s  %s\n' "$label" "$STATUS"
+  "plan_$step"
+  prompt_step "$step"
+  case $CHOICE in
+    n) result "$step" skipped; return 0 ;;
+    s) save_skip "$step"; note "Saved. To run $step again, remove it from SKIP_STEPS in install.conf."
+       result "$step" skipped; return 0 ;;
+    q) return 1 ;;
+  esac
+  CONFIGS_RC=""
+  rc=0; "apply_$step" || rc=$?
+  if [ "$rc" = 2 ]; then
+    printf '%s  skipped: %s\n' "$label" "$STATUS"; result "$step" skipped
+  elif [ "$rc" = 0 ] && run_check "$step" && [ "$RC" = 0 ]; then
+    printf '%s  changed: %s\n' "$label" "$STATUS"; result "$step" changed
+  else
+    printf '%s  failed: %s\n' "$label" "$STATUS"; result "$step" failed
+  fi
+}
+
+guided() {
+  local steps=${ONLY:-$STEPS} step line n=0 total=0
+  if [ "$YES" = 1 ]; then engine install; return; fi
+  load_settings
+  for step in $steps; do total=$((total + 1)); done
+  printf 'mbconfigs setup\n'
+  for step in $steps; do
+    n=$((n + 1))
+    run_step "$step" "$(printf '[%s/%s] %-7s' "$n" "$total" "$step")" || { printf '\nStopped.\n'; break; }
+  done
+  section "Summary"
+  for step in $steps; do row "$step" "$(result_of "$step")"; done
+  if [ -n "$MANUAL" ]; then
+    section "Manual steps"
+    while IFS= read -r line; do [ -z "$line" ] || note "- $line"; done <<<"$MANUAL"
+  fi
+  print_warnings
+  case $RESULTS in *" failed"*) return 1 ;; esac
+}
+
 case $COMMAND in
-  configs) confirm install "Install these changes?" y ;;
   doctor) doctor ;;
   uninstall) confirm uninstall "Remove the blocks and links?" n ;;
-  "") usage >&2; die "give a command" ;;
-  *) usage >&2; die "unknown command: $COMMAND" ;;
+  *) guided ;;
 esac
