@@ -9,6 +9,14 @@ propose an idea.
   a light touch, and Mark keeps final control. Goals and rules are in
   [overview.md](overview.md) (Mark).
 
+## Setup
+
+- 2026-12-26: `setup.sh` is the only entry point. There is no `install.sh`.
+  The config engine `lib/configs.sh` never asks a question; `setup.sh` runs
+  it as a separate process and asks before each change. `--yes` skips the
+  question. The end of the input answers no
+  ([0004](proposals/0004-guided-setup.md)) (Mark).
+
 ## Installer
 
 - 2026-12-26: The skills module links each skill into each `SKILL_DIRS`

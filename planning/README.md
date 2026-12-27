@@ -24,7 +24,7 @@ Open proposals only.
 | ID | Title | Status |
 |---|---|---|
 | [0003](proposals/0003-brewfile.md) | Install packages from a Brewfile | proposed |
-| [0004](proposals/0004-guided-setup.md) | Add a guided setup for new machines | accepted |
+| [0004](proposals/0004-guided-setup.md) | Add a guided setup for new machines | in-progress |
 
 ## Local rules
 

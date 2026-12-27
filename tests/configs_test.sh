@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Tests for install.sh. Each test runs in a temporary HOME.
-# Run: tests/install_test.sh
+# Tests for setup.sh configs, setup.sh uninstall, and lib/configs.sh.
+# Each test runs in a temporary HOME.
+# Run: tests/configs_test.sh
 #   MBC_REQUIRE_ALL=1   Fail, not skip, when a tool or plugin is missing.
-#   MBC_TEST_BASH=PATH  Run install.sh with this bash, e.g. /bin/bash.
+#   MBC_TEST_BASH=PATH  Run setup.sh with this bash, e.g. /bin/bash.
 
 # check runs its first argument with eval, so the single quotes are on
 # purpose, and variables that only check uses are not unused.
@@ -11,7 +12,7 @@
 set -uo pipefail
 
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd -P)
-INSTALL="$REPO_DIR/install.sh"
+SETUP="$REPO_DIR/setup.sh"
 PASS=0 FAIL=0 SKIP=0
 LAST_OUT=$(mktemp)
 trap 'rm -f "$LAST_OUT"' EXIT
@@ -54,21 +55,58 @@ setup() {
 # Keep the last installer output, so that the runner can show it for a failed test.
 teardown() { cp "$T/out" "$LAST_OUT" 2>/dev/null || : > "$LAST_OUT"; rm -rf "$T"; }
 
-run() { ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$INSTALL" "$@" >"$T/out" 2>&1; }
+setup_sh() { ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$SETUP" "$@" >"$T/out" 2>&1; }
+run() { setup_sh configs --yes "$@"; }
+# run_plan: show the plan. The input ends, so setup answers no.
+run_plan() { setup_sh configs "$@" </dev/null; }
+run_uninstall() { setup_sh uninstall --yes; }
 
 count_marks() { grep -c '>>> mbconfigs >>>' "$1"; }
 
-test_dry_run_changes_nothing() {
+test_plan_changes_nothing() {
   setup
-  run --dry-run --modules "zsh git vim ssh"
+  run_plan --modules "zsh git vim ssh"
   check '[ ! -e "$HOME/.config/mbconfigs" ]' "dry run created MBC_DIR"
   check 'cmp -s "$HOME/.zshrc" "$T/orig/.zshrc"' "dry run changed .zshrc"
   check 'grep -q "~/.zshrc  *add the block at the bottom" "$T/out"' "dry run did not list the planned change"
   check '! grep -q "^      +" "$T/out"' "dry run showed a diff without --diff"
   check 'grep -q "nothing will change" "$T/out"' "dry run title missing"
-  run --dry-run --diff --modules zsh
+  run_plan --diff --modules zsh
   check 'grep -q "^      +.*init.zsh" "$T/out"' "--diff did not show the lines"
   check '! grep -qE "^ *(---|[+][+][+]) " "$T/out"' "output shows raw diff headers"
+  teardown
+}
+
+test_setup_asks_before_change() {
+  setup
+  printf 'n\n' | setup_sh configs --modules zsh
+  check 'cmp -s "$HOME/.zshrc" "$T/orig/.zshrc"' "answer n changed .zshrc"
+  check 'grep -q "Install these changes? \[Y/n\]" "$T/out"' "no question before the install"
+  check 'grep -q "^Nothing was changed" "$T/out"' "answer n did not say that nothing changed"
+  printf '\n' | setup_sh configs --modules zsh
+  check '[ "$(count_marks "$HOME/.zshrc")" = 1 ]' "an empty answer did not install"
+  printf '\n' | setup_sh uninstall
+  check '[ "$(count_marks "$HOME/.zshrc")" = 1 ]' "an empty answer uninstalled"
+  printf 'y\n' | setup_sh uninstall
+  check 'cmp -s "$HOME/.zshrc" "$T/orig/.zshrc"' "answer y did not uninstall"
+  teardown
+}
+
+test_setup_rejects_bad_arguments() {
+  setup
+  setup_sh
+  check 'grep -q "give a command" "$T/out"' "accepted no command"
+  setup_sh bogus
+  check 'grep -q "unknown command: bogus" "$T/out"' "accepted an unknown command"
+  setup_sh configs --bogus
+  check 'grep -q "unknown option: --bogus" "$T/out"' "accepted an unknown option"
+  setup_sh configs --modules
+  check 'grep -q "needs a value" "$T/out"' "accepted --modules with no value"
+  check '! setup_sh configs --set BOGUS=1 --yes' "exit 0 for an engine error"
+  check 'grep -q "unknown setting: BOGUS" "$T/out"' "engine error not shown"
+  check '[ ! -e "$HOME/.config/mbconfigs" ]' "a bad argument created MBC_DIR"
+  setup_sh --help
+  check 'grep -q "^Usage: ./setup.sh" "$T/out"' "no help"
   teardown
 }
 
@@ -176,7 +214,7 @@ test_removed_module_removes_block() {
 test_uninstall_restores_files() {
   setup
   run --modules "zsh git vim ssh"
-  run --uninstall
+  run_uninstall
   for f in .zshrc .gitconfig .vimrc; do
     check 'cmp -s "$HOME/$f" "$T/orig/$f"' "uninstall did not restore $f"
   done
@@ -199,7 +237,7 @@ test_tmux_block_and_user_settings_win() {
   check '[ "$(tmux -S "$sock" show -gv history-limit)" = 1234 ]' "repo tmux config overrode the user value"
   check 'tmux -S "$sock" list-keys -T prefix R | grep -q "$HOME/.tmux.conf"' "reload key does not use TMUX_CONF"
   tmux -S "$sock" kill-server 2>/dev/null
-  run --uninstall
+  run_uninstall
   check 'cmp -s "$HOME/.tmux.conf" "$T/orig/.tmux.conf"' "uninstall did not restore .tmux.conf"
   teardown
 }
@@ -218,7 +256,7 @@ test_custom_dir_and_paths() {
 test_moved_clone_keeps_working() {
   setup
   cp -R "$REPO_DIR" "$T/clone"
-  ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$T/clone/install.sh" --modules zsh --set GREETING=0 >/dev/null 2>&1
+  ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$T/clone/setup.sh" configs --yes --modules zsh --set GREETING=0 >/dev/null 2>&1
   rm -rf "$T/clone"
   check 'zsh -ic "alias amend" 2>/dev/null | grep -q force-with-lease' "install depends on the clone"
   teardown
@@ -263,7 +301,7 @@ test_app_config_not_overwritten() {
 test_skills_link_and_unlink() {
   setup
   link="$HOME/.claude/skills/planning-workflow"
-  run --dry-run --modules skills
+  run_plan --modules skills
   check '[ ! -e "$link" ] && [ ! -L "$link" ]' "dry run created a skill link"
   check 'grep -q "link the planning-workflow skill" "$T/out"' "dry run did not list the link"
   run --modules skills
@@ -274,7 +312,7 @@ test_skills_link_and_unlink() {
   run --modules zsh
   check '[ ! -L "$link" ]' "removed module kept the link"
   run --modules skills
-  run --uninstall
+  run_uninstall
   check '[ ! -L "$link" ]' "uninstall kept the link"
   teardown
 }
@@ -365,7 +403,7 @@ test_real_plugins_load() {
   teardown
 }
 
-[ -z "${MBC_TEST_BASH:-}" ] || printf 'install.sh runs with %s\n' "$("$MBC_TEST_BASH" -c 'echo "$BASH_VERSION"')"
+[ -z "${MBC_TEST_BASH:-}" ] || printf 'setup.sh runs with %s\n' "$("$MBC_TEST_BASH" -c 'echo "$BASH_VERSION"')"
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
   printf '%s\n' "$t"
   before=$FAIL

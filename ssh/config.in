@@ -1,4 +1,4 @@
-# Shared SSH settings. install.sh renders this file and includes it at
+# Shared SSH settings. setup.sh renders this file and includes it at
 # the top of ~/.ssh/config. For each option, ssh uses the first value it finds.
 # UseKeychain works only with Apple's OpenSSH. Other builds reject an unknown
 # option in any Host block, also for other hosts. IgnoreUnknown must come

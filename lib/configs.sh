@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Install mbconfigs into a stable directory and hook it into existing dotfiles.
-# Run ./install.sh --help for usage.
+# The config engine of setup.sh: install mbconfigs into a stable directory and
+# hook it into existing dotfiles. It never asks a question. Use ./setup.sh.
 
 set -euo pipefail
 
-REPO_DIR=$(cd "$(dirname "$0")" && pwd -P)
+REPO_DIR=$(cd "$(dirname "$0")/.." && pwd -P)
+# shellcheck source=lib/output.sh
+. "$REPO_DIR/lib/output.sh"
 BEGIN_MARK='>>> mbconfigs >>>'
 END_MARK='<<< mbconfigs <<<'
 STAMP=$(date +%Y%m%d-%H%M%S)
@@ -14,56 +16,28 @@ PATH_KEYS="MBC_DIR SSH_KEY SSH_AGENT_SOCK ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CO
 
 usage() {
   cat <<'EOF'
-Usage: ./install.sh [options]
+Usage: lib/configs.sh ACTION [options]
 
-Copy the config fragments to MBC_DIR (default ~/.config/mbconfigs) and add a
-marked block to each dotfile that loads them. Running it again updates the
-copy and replaces the blocks in place. The clone can move after install.
+The config engine of setup.sh. Use ./setup.sh configs and ./setup.sh uninstall.
+
+Actions:
+  install              Copy the config fragments to MBC_DIR and add a marked
+                       block to each dotfile that loads them.
+  uninstall            Remove the marked blocks and the skill links.
 
 Options:
   -n, --dry-run        Show the changes. Change nothing.
       --diff           Also show the exact lines that change in each file.
   -f, --force          Install modules even if they conflict with existing
                        settings. Replace app configs that differ (with backup).
-  -c, --config FILE    Read settings from FILE. Default: MBC_DIR/install.conf
-                       from the last run, if it exists.
-  -d, --dir DIR        Install to DIR. Same as --set MBC_DIR=DIR.
-  -m, --modules LIST   Space-separated modules. Same as --set MODULES=LIST.
+  -c, --config FILE    Read settings from FILE. Default: MBC_DIR/install.conf.
+  -d, --dir DIR        Same as --set MBC_DIR=DIR.
+  -m, --modules LIST   Same as --set MODULES=LIST.
   -s, --set KEY=VALUE  Override one setting. You can repeat it.
-  -u, --uninstall      Remove the marked blocks from all dotfiles.
-  -h, --help           Show this help.
-
-Modules: zsh git vim tmux ssh ssh-agent ghostty zed vscode skills
-See install.conf.example for all settings.
 EOF
 }
 
-die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
-
-# ---Output---
-# Each section prints its heading only when it has a row.
-# Warnings are collected and printed together at the end.
-WARNINGS=0 WARN_TEXT="" PENDING_SECTION="" BACKED_UP=0
-
-# The ~ in the output is text for the user, not a path to expand.
-# shellcheck disable=SC2088
-short() {
-  case $1 in
-    "$HOME") printf '~' ;;
-    "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;;
-    *) printf '%s' "$1" ;;
-  esac
-}
-section() { PENDING_SECTION=$1; }
-flush_section() {
-  [ -n "$PENDING_SECTION" ] || return 0
-  printf '\n%s\n' "$PENDING_SECTION"
-  PENDING_SECTION=""
-}
-# row LABEL TEXT: LABEL is a path or a short word.
-row() { flush_section; printf '  %-14s  %s\n' "$(short "$1")" "$2"; }
-note() { flush_section; printf '  %s\n' "$*"; }
-warn() { WARN_TEXT="${WARN_TEXT}  ! $*"$'\n'; WARNINGS=$((WARNINGS + 1)); }
+BACKED_UP=0
 
 # ---Defaults---
 XDG=${XDG_CONFIG_HOME:-$HOME/.config}
@@ -88,14 +62,19 @@ esac
 SKILL_DIRS="$HOME/.claude/skills"
 
 # ---Arguments---
-DRY_RUN=0 DIFF=0 FORCE=0 UNINSTALL=0 CONFIG_FILE=""
+DRY_RUN=0 DIFF=0 FORCE=0 CONFIG_FILE=""
 OVERRIDES=()
+ACTION=${1:-}
+case $ACTION in
+  install|uninstall) shift ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; die "unknown action: $ACTION" ;;
+esac
 while [ $# -gt 0 ]; do
   case $1 in
     -n|--dry-run) DRY_RUN=1 ;;
     --diff) DIFF=1 ;;
     -f|--force) FORCE=1 ;;
-    -u|--uninstall) UNINSTALL=1 ;;
     -c|--config) [ $# -ge 2 ] || die "$1 needs a value"; CONFIG_FILE=$2; shift ;;
     -d|--dir) [ $# -ge 2 ] || die "$1 needs a value"; OVERRIDES+=("MBC_DIR=$2"); shift ;;
     -m|--modules) [ $# -ge 2 ] || die "$1 needs a value"; OVERRIDES+=("MODULES=$2"); shift ;;
@@ -292,7 +271,7 @@ set_block() {
   tmp=$(mktemp)
   {
     [ "$pos" = bottom ] && strip_block "$file"
-    printf '%s %s Managed by mbconfigs install.sh. Edits in this block are replaced.\n' "$c" "$BEGIN_MARK"
+    printf '%s %s Managed by mbconfigs setup.sh. Edits in this block are replaced.\n' "$c" "$BEGIN_MARK"
     printf '%s\n' "$body"
     printf '%s %s\n' "$c" "$END_MARK"
     [ "$pos" = top ] && strip_block "$file"
@@ -313,11 +292,6 @@ remove_block() {
   strip_block "$file" > "$tmp"
   write_file "$kind" "$file" "$tmp" 600 "remove the block" "removed the block" || true
   rm -f "$tmp"
-}
-
-print_warnings() {
-  [ "$WARNINGS" -gt 0 ] || return 0
-  printf '\nWarnings\n%s' "$WARN_TEXT"
 }
 
 # Print FILE without the mbconfigs block, to a temp file for grep.
@@ -396,7 +370,7 @@ link_skills() {
 }
 
 # ---Uninstall---
-if [ "$UNINSTALL" = 1 ]; then
+if [ "$ACTION" = uninstall ]; then
   title uninstall
   section "Dotfiles"
   remove_block zsh "$ZSHRC" report
@@ -408,9 +382,7 @@ if [ "$UNINSTALL" = 1 ]; then
   for_skill_dirs unlink_skills ""
   print_warnings
   printf '\nApp configs were not changed.\n'
-  if [ "$DRY_RUN" = 1 ]; then
-    printf 'To apply, run the same command without --dry-run.\n'
-  else
+  if [ "$DRY_RUN" != 1 ]; then
     [ "$BACKED_UP" = 0 ] || printf 'Backups: %s/\n' "$(short "$MBC_DIR/backups/$STAMP")"
     printf 'Done. To delete the installed files, remove %s\n' "$(short "$MBC_DIR")"
   fi
@@ -472,16 +444,16 @@ row "Modules" "${ACTIVE:-none}"
 [ -z "$SKIPPED" ] || row "Skipped" "$SKIPPED (see warnings)"
 
 # ---Copy files to MBC_DIR---
-if [ "$DRY_RUN" != 1 ]; then
-  mkdir -p "$MBC_DIR"
-  touch "$MBC_DIR/.mbconfigs"
+# copy_files DIR: write the config fragments and the generated files to DIR.
+copy_files() {
+  local dir=$1 d key
   for d in zsh git vim tmux ssh skills; do
-    rm -rf "${MBC_DIR:?}/$d"
-    cp -R "$REPO_DIR/$d" "$MBC_DIR/$d"
+    rm -rf "${dir:?}/$d"
+    cp -R "$REPO_DIR/$d" "$dir/$d"
   done
 
   if [ "$GIT_SSH_PUSH" = 1 ]; then
-    printf '[include]\n\tpath = ssh-push.gitconfig\n' >> "$MBC_DIR/git/gitconfig"
+    printf '[include]\n\tpath = ssh-push.gitconfig\n' >> "$dir/git/gitconfig"
   fi
 
   SSH_KEY="$SSH_KEY" awk '{
@@ -491,24 +463,30 @@ if [ "$DRY_RUN" != 1 ]; then
         line = substr(line, i + 9)
       }
       print out line
-    }' "$REPO_DIR/ssh/config.in" > "$MBC_DIR/ssh/config"
-  rm -f "$MBC_DIR/ssh/config.in"
-  chmod 700 "$MBC_DIR/ssh"
-  chmod 600 "$MBC_DIR/ssh/config"
+    }' "$REPO_DIR/ssh/config.in" > "$dir/ssh/config"
+  rm -f "$dir/ssh/config.in"
+  chmod 700 "$dir/ssh"
+  chmod 600 "$dir/ssh/config"
 
   {
-    printf '# Generated by install.sh. Edit install.conf and run install.sh again.\n'
+    printf '# Generated by setup.sh. Edit install.conf and run ./setup.sh configs again.\n'
     printf 'MBC_MODULES=(%s)\n' "$ACTIVE"
     printf 'MBC_GREETING=%q\n' "$GREETING"
     printf 'MBC_SSH_KEY=%q\n' "$SSH_KEY"
     printf 'MBC_SSH_AGENT_SOCK=%q\n' "$SSH_AGENT_SOCK"
     printf 'MBC_SSH_AGENT_ONLY_REMOTE=%q\n' "$SSH_AGENT_ONLY_REMOTE"
-  } > "$MBC_DIR/settings.zsh"
+  } > "$dir/settings.zsh"
 
   {
-    printf '# Saved by install.sh. Edit and run install.sh again to apply.\n'
+    printf '# Saved by setup.sh. Edit and run ./setup.sh configs again to apply.\n'
     for key in $CONF_KEYS; do printf '%s=%q\n' "$key" "${!key}"; done
-  } > "$MBC_DIR/install.conf"
+  } > "$dir/install.conf"
+}
+
+if [ "$DRY_RUN" != 1 ]; then
+  mkdir -p "$MBC_DIR"
+  touch "$MBC_DIR/.mbconfigs"
+  copy_files "$MBC_DIR"
 fi
 
 # ---Dotfile blocks---
@@ -559,7 +537,7 @@ if in_list zsh "$ACTIVE" && command -v zsh >/dev/null; then
     fi
     row "Missing" "$missing"
     row "Install with" "$cmd"
-    note "New shells load them after you install them. You do not need to run install.sh again."
+    note "New shells load them after you install them. You do not need to run setup.sh again."
   fi
 fi
 
@@ -613,9 +591,7 @@ fi
 print_warnings
 printf '\n'
 if [ "$DRY_RUN" = 1 ]; then
-  printf 'Nothing was changed.'
-  [ "$DIFF" = 1 ] || printf ' To see the exact lines, add --diff.'
-  printf '\nTo apply, run the same command without --dry-run.\n'
+  [ "$DIFF" = 1 ] || printf 'To see the exact lines, add --diff.\n'
 else
   [ "$BACKED_UP" = 0 ] || printf 'Backups: %s/\n' "$(short "$MBC_DIR/backups/$STAMP")"
   if in_list zsh "$ACTIVE"; then printf 'Done. To load the changes, start a new shell: exec zsh\n'

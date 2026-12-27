@@ -17,7 +17,7 @@
 2. Remove any `Host github.com` block from `~/.ssh/config`.
 3. Install the modules. Set `SSH_KEY` if you use a different key:
    ```
-   ./install.sh --modules "zsh git vim ssh ssh-agent" --set SSH_KEY=~/.ssh/id_ed25519
+   ./setup.sh configs --modules "zsh git vim ssh ssh-agent" --set SSH_KEY=~/.ssh/id_ed25519
    ```
 4. Start a new shell:
    ```

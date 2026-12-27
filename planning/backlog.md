@@ -13,7 +13,7 @@ waits for him.
 ## Ready
 
 1. [0004](proposals/0004-guided-setup.md#phase-1-one-entry-point-and-doctor-accepted)
-   phase 1 steps 1 to 3: one entry point, `lib/configs.sh check`, doctor.
+   phase 1 steps 2 and 3: `lib/configs.sh check`, doctor.
 
 ## Blocked
 

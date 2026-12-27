@@ -1,6 +1,6 @@
 # 0004: Add a guided setup for new machines
 
-Status: accepted (2026-12-26). Read when: you build or change `setup.sh`, `lib/configs.sh`, the doctor check, the greeting status line, or how the setup reports state.
+Status: in-progress (2026-12-26). Read when: you build or change `setup.sh`, `lib/configs.sh`, the doctor check, the greeting status line, or how the setup reports state.
 Context: [overview.md](../overview.md).
 History: [0001](../archive/proposals/0001-install-status.md).
 
@@ -58,7 +58,7 @@ Options:
 
 The settings options apply to the `configs` step in each command. For example, `./setup.sh doctor --modules "zsh tmux" --diff` shows what an install with tmux would change. There is no `--dry-run`: doctor shows the state and the planned changes, and a step that Mark answers `n` to changes nothing.
 
-If stdin is not a terminal and `--yes` is not given, each question gets the answer no.
+If the input ends (for example, `</dev/null`) and `--yes` is not given, each question gets the answer no. An empty answer gives the default. Answers can come on stdin, so the tests can give them.
 
 ### Code layout
 
@@ -189,7 +189,7 @@ The marked blocks and generated files name `setup.sh` in place of `install.sh`. 
 
 ### Phase 1: one entry point and doctor (accepted)
 
-1. [ ] Move `install.sh` to `lib/configs.sh` with the actions `install` and `uninstall`. Move the output functions to `lib/output.sh`. Move the copy step into `copy_files DIR`. Add `setup.sh` with `configs`, `uninstall`, `--yes`, the settings options, and `--help`. Without `--yes`, `configs` and `uninstall` show the plan and ask yes or no. Rename the tests to `tests/configs_test.sh`. Files: `install.sh`, `lib/`, `setup.sh`, `tests/`, the workflow. Done when: the tests pass with bash and `/bin/bash`, shellcheck has no findings, and the plan output in a temp `HOME` is the same as before, except the script names. Documents: README.md, AGENTS.md, install.conf.example, the app and ssh READMEs, overview.md, decisions.md.
+1. [x] Move `install.sh` to `lib/configs.sh` with the actions `install` and `uninstall`. Move the output functions to `lib/output.sh`. Move the copy step into `copy_files DIR`. Add `setup.sh` with `configs`, `uninstall`, `--yes`, the settings options, and `--help`. Without `--yes`, `configs` and `uninstall` show the plan and ask yes or no. Rename the tests to `tests/configs_test.sh`. Files: `install.sh`, `lib/`, `setup.sh`, `tests/`, the workflow. Done when: the tests pass with bash and `/bin/bash`, shellcheck has no findings, and the plan output in a temp `HOME` is the same as before, except the script names. Documents: README.md, AGENTS.md, install.conf.example, the app and ssh READMEs, overview.md, decisions.md.
 2. [ ] Write `commit` and `clone` to `.mbconfigs`. Add `lib/configs.sh check` and `settings`. Files: `lib/configs.sh`, `tests/configs_test.sh`. Done when: tests pass for a stale file, a generated file with no false report, a module directory that is missing, a dotfile block that would change, and each exit code.
 3. [ ] Add `setup.sh doctor` with the checks of each step except `packages`. Files: `setup.sh`, `tests/setup_test.sh`, the workflow. Done when: doctor exits 0 after an install in a temp `HOME` with fake tools, and 1 when a check fails. Documents: README.md, AGENTS.md (Commands table, the preview command).
 4. [ ] Add the commit check to the greeting. Files: `zsh/greeting.zsh`, `tests/configs_test.sh`. Done when: a test prints the line after a new commit in a temp clone, and the check takes less than 1 ms (measure with `$EPOCHREALTIME`). Documents: README.md. Waits for Q2.

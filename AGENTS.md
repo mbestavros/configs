@@ -1,16 +1,16 @@
 # Agent guide: configs
 
-This repo holds shared configs for zsh, git, vim, tmux, ssh, and some apps. `install.sh` copies them to `~/.config/mbconfigs` and adds a marked block to each dotfile. See README.md for the layout and install options.
+This repo holds shared configs for zsh, git, vim, tmux, ssh, and some apps. `./setup.sh` is the only entry point. `./setup.sh configs` copies them to `~/.config/mbconfigs` and adds a marked block to each dotfile. See README.md for the layout and the options.
 
 ## Commands
 
 | Task | Command |
 |---|---|
-| Run the tests | `tests/install_test.sh` |
-| Preview an install | `./install.sh --dry-run --diff` |
-| Check shell syntax | `bash -n install.sh` |
-| Lint the scripts | `shellcheck install.sh tests/install_test.sh` |
-| Test with macOS bash 3.2 | `MBC_TEST_BASH=/bin/bash tests/install_test.sh` |
+| Run the tests | `tests/configs_test.sh` |
+| Preview an install | `./setup.sh configs --diff </dev/null` |
+| Check shell syntax | `bash -n setup.sh lib/*.sh` |
+| Lint the scripts | `shellcheck setup.sh lib/*.sh tests/*.sh` |
+| Test with macOS bash 3.2 | `MBC_TEST_BASH=/bin/bash tests/configs_test.sh` |
 
 The tests use a temporary `HOME`. They do not change the real dotfiles.
 
@@ -21,28 +21,29 @@ The tests use a temporary `HOME`. They do not change the real dotfiles.
 
 ## Safety
 
-- `./install.sh` without `--dry-run` changes the real dotfiles on this machine. Run it only when the user asks. Otherwise, show the `--dry-run` output and give the command.
+- `./setup.sh configs --yes` and `./setup.sh uninstall --yes` change the real dotfiles on this machine. Run them only when the user asks. Otherwise, show the preview output and give the command. With `</dev/null`, setup answers no to each question and changes nothing.
 - Do not edit files in `~/.config/mbconfigs`. The installer replaces them on each run. Change the repo and reinstall.
 - A tmux check or test must not start a server on the user's default socket. Use `tmux -S` with a path in a temp directory, and remove it after.
 
 ## Code rules
 
-- `install.sh` must run on macOS `/bin/bash` 3.2. Do not use `declare -A`, `mapfile`, `${var,,}`, or `local -n`.
+- `setup.sh` and `lib/` must run on macOS `/bin/bash` 3.2. Do not use `declare -A`, `mapfile`, `${var,,}`, or `local -n`.
 - Match the style of the file you change. Keep comments short. Do not add obvious comments.
-- Add or update a test in `tests/install_test.sh` for each change in behavior.
-- Installer output uses `section`, `row`, `note`, and `warn`. Do not print with `echo`.
+- Add or update a test in `tests/` for each change in behavior.
+- Output uses `section`, `row`, `note`, and `warn` from `lib/output.sh`. Do not print with `echo`.
+- `lib/configs.sh` is the config engine. It never asks a question. `setup.sh` runs it as a separate process and asks before each change.
 
 ### Add an installer module
 
 Update each of these places. Use the `tmux` module as an example.
 
-1. `install.sh`: `KNOWN_MODULES`, the `usage` text, and the defaults.
-2. `install.sh`: `CONF_KEYS` and `PATH_KEYS` for a new path setting. Add the key to the quote check if it goes into a dotfile.
-3. `install.sh`: a case in `validate` for the new file type.
-4. `install.sh`: the directory list in the copy step, the `set_block` or `install_app` call, and the `remove_block` call in the uninstall step.
+1. `lib/configs.sh`: `KNOWN_MODULES` and the defaults. `setup.sh`: the module list in the `usage` text.
+2. `lib/configs.sh`: `CONF_KEYS` and `PATH_KEYS` for a new path setting. Add the key to the quote check if it goes into a dotfile.
+3. `lib/configs.sh`: a case in `validate` for the new file type.
+4. `lib/configs.sh`: the directory list in `copy_files`, the `set_block` or `install_app` call, and the `remove_block` call in the uninstall step.
 5. `install.conf.example`: the module and its settings.
 6. `README.md`: the module lists and the Layout table.
-7. `tests/install_test.sh`: install, override, and uninstall tests.
+7. `tests/configs_test.sh`: install, override, and uninstall tests.
 
 ### Agent skills
 

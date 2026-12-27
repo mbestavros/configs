@@ -1,10 +1,10 @@
-# Example settings for install.sh. Copy this file, edit it, and run:
-#   ./install.sh --config path/to/install.conf
-# install.sh saves the settings it used to MBC_DIR/install.conf and reads
+# Example settings for setup.sh. Copy this file, edit it, and run:
+#   ./setup.sh configs --config path/to/install.conf
+# setup.sh saves the settings it used to MBC_DIR/install.conf and reads
 # them on the next run. Command-line options override this file.
 # Use absolute paths, $HOME, or a leading ~/.
 
-# Where install.sh copies the config fragments. Your dotfiles point here,
+# Where setup.sh copies the config fragments. Your dotfiles point here,
 # not at the clone.
 MBC_DIR="$HOME/.config/mbconfigs"
 

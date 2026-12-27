@@ -6,33 +6,32 @@
 ```sh
 git clone https://github.com/mbestavros/configs.git
 cd configs
-./install.sh --dry-run   # list the changes; add --diff to see the exact lines
-./install.sh
+./setup.sh configs       # list the changes, then ask; add --diff to see the exact lines
 ```
 
-`install.sh` copies the config fragments to `~/.config/mbconfigs` and adds a marked block to each dotfile that loads them. It does not replace your dotfiles. Your own settings stay in your files and override the shared ones.
+`./setup.sh` is the only entry point. `./setup.sh configs` copies the config fragments to `~/.config/mbconfigs` and adds a marked block to each dotfile that loads them. It does not replace your dotfiles. Your own settings stay in your files and override the shared ones.
 
 - Your dotfiles point at `~/.config/mbconfigs`, not at the clone. You can move or delete the clone after install.
-- To update, pull the repo and run `./install.sh` again. It replaces each block in place.
+- To update, pull the repo and run `./setup.sh configs` again. It replaces each block in place. Add `--yes` to install with no question.
 - Before it changes a file, it saves a backup in `~/.config/mbconfigs/backups/`. It checks each file after the change and restores the backup if the check fails.
 - If a dotfile already has a conflicting setting, it skips that module and tells you why. Use `--force` to install it anyway.
-- To remove the blocks, run `./install.sh --uninstall`.
+- To remove the blocks, run `./setup.sh uninstall`.
 
 ## Choose what to install
 
 Default modules: `zsh git vim`. Opt-in modules: `tmux ssh ssh-agent ghostty zed vscode skills`.
 
 ```sh
-./install.sh --modules "zsh git vim ssh ssh-agent"
-./install.sh --set SSH_KEY=~/.ssh/id_work --set GREETING=0
-./install.sh --config ~/my-install.conf
+./setup.sh configs --modules "zsh git vim ssh ssh-agent"
+./setup.sh configs --set SSH_KEY=~/.ssh/id_work --set GREETING=0
+./setup.sh configs --config ~/my-install.conf
 ```
 
-`install.sh` saves the settings it used to `~/.config/mbconfigs/install.conf` and uses them on the next run. See `install.conf.example` for all settings, including the dotfile and app config paths.
+`setup.sh` saves the settings it used to `~/.config/mbconfigs/install.conf` and uses them on the next run. See `install.conf.example` for all settings, including the dotfile and app config paths.
 
 ## zsh plugins
 
-The zsh module loads [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions) and [zsh-syntax-highlighting](https://github.com/zsh-users/zsh-syntax-highlighting) if they are installed. Install them with your package manager. `install.sh` tells you which ones are missing and gives the command.
+The zsh module loads [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions) and [zsh-syntax-highlighting](https://github.com/zsh-users/zsh-syntax-highlighting) if they are installed. Install them with your package manager. `./setup.sh configs` tells you which ones are missing and gives the command.
 
 | System | Command |
 |---|---|
@@ -70,6 +69,7 @@ The `skills` module makes the skills in `skills/` available to coding agents. Ea
 | `apps/` | App configs. `ghostty`, `zed`, and `vscode` install with the installer. The rest install by hand. | See each directory |
 | `skills/` | Agent skills (see Agent skills) | Symlinks in each `SKILL_DIRS` folder |
 | `themes/` | Terminal color schemes | By hand |
+| `lib/` | The config engine and the output functions of `setup.sh` | Not installed |
 | `planning/` | Planned features and designs (see `planning/README.md`) | Not installed |
 
 Put settings for one machine in `~/.zshrc.local`. See `zsh/zshrc.local.example`.
@@ -77,10 +77,10 @@ Put settings for one machine in `~/.zshrc.local`. See `zsh/zshrc.local.example`.
 ## Tests
 
 ```sh
-tests/install_test.sh                       # skips a test when a tool is missing
-MBC_REQUIRE_ALL=1 tests/install_test.sh     # fails instead of skips
-MBC_TEST_BASH=/bin/bash tests/install_test.sh   # runs install.sh with macOS bash 3.2
-shellcheck install.sh tests/install_test.sh
+tests/configs_test.sh                       # skips a test when a tool is missing
+MBC_REQUIRE_ALL=1 tests/configs_test.sh     # fails instead of skips
+MBC_TEST_BASH=/bin/bash tests/configs_test.sh   # runs setup.sh with macOS bash 3.2
+shellcheck setup.sh lib/*.sh tests/*.sh
 ```
 
 CI runs shellcheck and the tests on macOS and Ubuntu. It runs on each push and pull request, and each Monday. On macOS, it also runs the tests with `/bin/bash` 3.2. GitHub sends an email when a scheduled run fails. See `.github/workflows/test.yml`.

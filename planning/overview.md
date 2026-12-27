@@ -11,7 +11,7 @@ configs holds Mark's settings for his everyday tools. The goal is one setup path
 3. The script guides Mark through the setup of each core tool.
 4. At the end, the machine is comfortable and works for daily use.
 
-Built now: `install.sh` installs the config modules (see the repo [README.md](../README.md)). The guided setup is in [0004](proposals/0004-guided-setup.md).
+Built now: `./setup.sh` is the only entry point. `./setup.sh configs` installs the config modules (see the repo [README.md](../README.md)). The guided setup is in [0004](proposals/0004-guided-setup.md).
 
 ## Goals
 

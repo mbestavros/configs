@@ -1,5 +1,5 @@
 # Entry point for the mbconfigs zsh fragments.
-# install.sh adds a guarded `source` line for this file to ~/.zshrc.
+# setup.sh adds a guarded `source` line for this file to ~/.zshrc.
 
 typeset -g MBC_DIR=${${(%):-%x}:A:h:h}
 [[ -r $MBC_DIR/settings.zsh ]] && source "$MBC_DIR/settings.zsh"
