@@ -193,11 +193,11 @@ The marked blocks and generated files name `setup.sh` in place of `install.sh`. 
 1. [x] Move `install.sh` to `lib/configs.sh` with the actions `install` and `uninstall`. Move the output functions to `lib/output.sh`. Move the copy step into `copy_files DIR`. Add `setup.sh` with `configs`, `uninstall`, `--yes`, the settings options, and `--help`. Without `--yes`, `configs` and `uninstall` show the plan and ask yes or no. Rename the tests to `tests/configs_test.sh`. Files: `install.sh`, `lib/`, `setup.sh`, `tests/`, the workflow. Done when: the tests pass with bash and `/bin/bash`, shellcheck has no findings, and the plan output in a temp `HOME` is the same as before, except the script names. Documents: README.md, AGENTS.md, install.conf.example, the app and ssh READMEs, overview.md, decisions.md.
 2. [x] Write `commit` and `clone` to `.mbconfigs`. Add `lib/configs.sh check` and `settings`. Files: `lib/configs.sh`, `tests/configs_test.sh`. Done when: tests pass for a stale file, a generated file with no false report, a module directory that is missing, a dotfile block that would change, and each exit code.
 3. [x] Add `setup.sh doctor` with the checks of each step except `packages`. Files: `setup.sh`, `tests/setup_test.sh`, the workflow. Done when: doctor exits 0 after an install in a temp `HOME` with fake tools, and 1 when a check fails. Documents: README.md, AGENTS.md (Commands table, the preview command).
-4. [ ] Add the commit check to the greeting. Files: `zsh/greeting.zsh`, `tests/configs_test.sh`. Done when: a test prints the line after a new commit in a temp clone, and the check takes less than 1 ms (measure with `$EPOCHREALTIME`). Documents: README.md. Waits for Q2.
+4. [ ] Add the commit check to the greeting. Files: `zsh/greeting.zsh`, `tests/configs_test.sh`. Done when: a test prints the line after a new commit in a temp clone, and the check takes less than 1 ms (measure with `$EPOCHREALTIME`). Documents: README.md.
 
 ### Phase 2: guided setup (accepted)
 
-1. [ ] Add the step loop, the prompt, the summary, `SKIP_STEPS`, and `save`. Add the steps `shell`, `configs`, `git`, `ssh`, and `github`. The prompt of phase 1 for `configs` and `uninstall` becomes the full prompt. Files: `setup.sh`, `lib/configs.sh`. Done when: `./setup.sh </dev/null` in a temp `HOME` lists each step and changes nothing. Waits for Q3 and Q4.
+1. [ ] Add the step loop, the prompt, the summary, `SKIP_STEPS`, and `save`. Add the steps `shell`, `configs`, `git`, `ssh`, and `github`. The prompt of phase 1 for `configs` and `uninstall` becomes the full prompt. Files: `setup.sh`, `lib/configs.sh`. Done when: `./setup.sh </dev/null` in a temp `HOME` lists each step and changes nothing.
 2. [ ] Tests: each answer (`y`, `n`, `s`, `d`, `q`), a step that is done, a second run, and a `sudo` prompt. Command: `tests/setup_test.sh`.
 3. [ ] Documents: README.md (a "New machine" section first), AGENTS.md (the rule that `setup.sh` asks before each change), install.conf.example (`SKIP_STEPS`).
 
@@ -207,13 +207,14 @@ The marked blocks and generated files name `setup.sh` in place of `install.sh`. 
 
 ## Open questions
 
-- Q2: What does the greeting show? Options: A, only the commit check (no process starts, less than 1 ms); B, A and also the result of a full doctor run, saved to a file, with a new run in the background when the result is more than one day old. Recommendation: A now. B shows more, such as missing packages, but adds a background job to each shell. Add B later if A does not find enough.
-- Q3: Which steps are core? The design has `packages`, `shell`, `configs`, `git`, `ssh`, and `github`. Candidates: macOS settings (`defaults write`), language tools (`uv`, `node`), the Claude Code login, Tailscale. Recommendation: the six steps in the design first. Add each candidate later as its own step.
-- Q4: How much of the setup works on Linux? Options: A, all steps on both systems, and on Linux the `packages` step shows the install command only; B, macOS only for now. Recommendation: A. Only the `packages` step depends on the system, and the zsh plugin check already supports dnf, apt, and pacman.
+None.
 
 ## Decisions
 
-- 2026-12-26: Phases 1 and 2 accepted. Build phase 1 steps 1 to 3 now. Step 4 waits for Q2, and phase 2 waits for Q3 and Q4. (Mark)
+- 2026-12-26: The greeting shows only the commit check. Add a saved doctor result later if the check does not find enough. (Mark, Q2)
+- 2026-12-26: The core steps are `packages`, `shell`, `configs`, `git`, `ssh`, and `github`. Add each other tool (macOS settings, `uv`, `node`, the Claude Code login, Tailscale) later as its own step. (Mark, Q3)
+- 2026-12-26: All steps run on macOS and Linux. On Linux, the `packages` step shows the install command only. (Mark, Q4)
+- 2026-12-26: Phases 1 and 2 accepted. (Mark)
 - 2026-12-26: `setup.sh` is the only entry point. Remove `install.sh` with no wrapper. Its code moves to `lib/configs.sh`, which setup runs as a separate process. Doctor replaces `--dry-run`. (Mark, Q1)
 - 2026-12-26: The goal is a tool that Mark clones once on a new machine. He runs the setup script, and it guides him through each core tool. It has a light touch and leaves final control to Mark. (Mark)
 - 2026-12-26: Mark clones the repo by hand. There is no `curl | bash` install. (Mark)
