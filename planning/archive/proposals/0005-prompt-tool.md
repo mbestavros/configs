@@ -1,8 +1,10 @@
+> Archived 2026-12-27. Not current. Current state: [decisions.md](../../decisions.md#zsh-module) and the repo [README.md](../../../README.md#prompt).
+
 # 0005: Edit the prompt with a tool and an answers file
 
-Status: accepted (2026-12-27). Read when: you change the zsh prompt, `zsh/oh-my-posh.json`, or the prompt tool.
-Context: the prompt in the repo [README.md](../../README.md#prompt) and [decisions.md](../decisions.md#zsh-module).
-Research: [2026-12-26-prompt.md](../research/2026-12-26-prompt.md), section 8: Mark's prompt and the picker.
+Status: done (2026-12-27). Read when: you change the zsh prompt, `zsh/oh-my-posh.json`, or the prompt tool.
+Context: the prompt in the repo [README.md](../../../README.md#prompt) and [decisions.md](../../decisions.md#zsh-module).
+Research: [2026-12-26-prompt.md](../../research/2026-12-26-prompt.md), section 8: Mark's prompt and the picker.
 
 ## Problem
 
@@ -100,7 +102,7 @@ Output follows the style of `lib/output.sh`: the same section headers, rows, not
 
 ### Doctor
 
-`prompt_report` in `lib/configs.sh` runs `python3 -I tools/prompt.py --check` when `python3` is on `PATH`. If the check fails, it prints `warn "zsh/oh-my-posh.json does not match zsh/oh-my-posh.answers.json. Run ./setup.sh prompt."`. Doctor does not fail on it. If `python3` is missing, doctor skips the check with no output.
+`prompt_answers_check` in `lib/configs.sh` runs `python3 -I tools/prompt.py --check`. The install report and the `check` action that doctor uses both call it. It runs only when `python3` is on `PATH`. If the check fails, it prints `warn "zsh/oh-my-posh.json does not match zsh/oh-my-posh.answers.json. Run ./setup.sh prompt."`. Doctor does not fail on it. If `python3` is missing, doctor skips the check with no output.
 
 ### Python version
 
@@ -117,13 +119,13 @@ Shell startup does not run the tool. `setup.sh` stays on bash 3.2. It only start
 
 ## Plan
 
-### Phase 1: the tool (accepted)
+### Phase 1: the tool (done)
 
-1. [ ] Move the picker and the test shell to `tools/`. Add the answers file with Mark's answers (`frame=left`), and the header key. Add `--repo`, `--check`, and `--print`. Files: `tools/prompt.py`, `tools/prompt-shell.sh`, `zsh/oh-my-posh.answers.json`, `zsh/oh-my-posh.json`. Not: `lib/`, `setup.sh`. Done when: `python3 -I tools/prompt.py --check` exits 0, and the only change in `zsh/oh-my-posh.json` is the header key.
-2. [ ] Add the menu, "Change one choice", the hand-edit check, the backup, and `--set`. Files: `tools/prompt.py`. Done when: a test changes `time` with `--set`, answers `y`, and the two files in the temp repo change. A second test edits the JSON by hand and checks that the tool quits with no write.
-3. [ ] Add `./setup.sh prompt` and the doctor check. Files: `setup.sh` (usage, the command parser, the command), `lib/configs.sh` (`prompt_report`). Done when: `./setup.sh prompt </dev/null` changes nothing, and `./setup.sh doctor` warns after a hand edit in a temp repo.
-4. [ ] Tests: a new `tests/prompt_test.sh` with `tests/lib.sh`, `need python3`. Cover `--check`, `--print`, `--set`, the hand-edit check, the backup, and the doctor warning. CI: add the new test file, `python3 -m py_compile tools/prompt.py`, and a run of the tests with `/usr/bin/python3` on the macOS runner. Command: `tests/prompt_test.sh`.
-5. [ ] Documents: README.md (the Prompt section, the commands, the Layout table), AGENTS.md (the commands table, and a rule: change the prompt with the tool, not by hand), the prompt research (section 8 links to `tools/`), decisions.md (the answers file is the source of the prompt), `planning/README.md`.
+1. [x] Move the picker and the test shell to `tools/`. Add the answers file with Mark's answers (`frame=left`), and the header key. Add `--repo`, `--check`, and `--print`. Files: `tools/prompt.py`, `tools/prompt-shell.sh`, `zsh/oh-my-posh.answers.json`, `zsh/oh-my-posh.json`. Not: `lib/`, `setup.sh`. Done when: `python3 -I tools/prompt.py --check` exits 0, and the only change in `zsh/oh-my-posh.json` is the header key.
+2. [x] Add the menu, "Change one choice", the hand-edit check, the backup, and `--set`. Files: `tools/prompt.py`. Done when: a test changes `time` with `--set`, answers `y`, and the two files in the temp repo change. A second test edits the JSON by hand and checks that the tool quits with no write.
+3. [x] Add `./setup.sh prompt` and the doctor check. Files: `setup.sh` (usage, the command parser, the command), `lib/configs.sh` (`prompt_report`). Done when: `./setup.sh prompt </dev/null` changes nothing, and `./setup.sh doctor` warns after a hand edit in a temp repo.
+4. [x] Tests: a new `tests/prompt_test.sh` with `tests/lib.sh`, `need python3`. Cover `--check`, `--print`, `--set`, the hand-edit check, the backup, and the doctor warning. CI: add the new test file, and a run of the tests with `/usr/bin/python3` on the macOS runner. A test runs `py_compile` on the tool with the test Python. Command: `tests/prompt_test.sh`.
+5. [x] Documents: README.md (the Prompt section, the commands, the Layout table), AGENTS.md (the commands table, and a rule: change the prompt with the tool, not by hand), the prompt research (section 8 links to `tools/`), decisions.md (the answers file is the source of the prompt), `planning/README.md`.
 
 ## Decisions
 

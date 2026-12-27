@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# Tests for tools/prompt.py and ./setup.sh prompt. Each test runs on a copy of
+# the repo in a temporary folder, with a temporary HOME.
+#   MBC_TEST_PYTHON=PATH  Run the tool with this python3, e.g. /usr/bin/python3.
+# Run: tests/prompt_test.sh. The other options are in tests/lib.sh.
+
+# check runs its first argument with eval, so the single quotes are on
+# purpose, and variables that only check uses are not unused.
+# shellcheck disable=SC2016,SC2034
+
+# shellcheck source=tests/lib.sh
+. "$(dirname "$0")/lib.sh"
+
+PY=${MBC_TEST_PYTHON:-python3}
+ANSWERS=zsh/oh-my-posh.answers.json
+CONFIG=zsh/oh-my-posh.json
+
+setup() {
+  T=$(mktemp -d)
+  T=$(cd "$T" && pwd -P)
+  export HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config" XDG_CACHE_HOME="$T/cache"
+  unset MBC_DIR
+  mkdir -p "$HOME" "$T/repo"
+  local f
+  for f in "$REPO_DIR"/*; do
+    case ${f##*/} in planning) ;; *) cp -R "$f" "$T/repo/" ;; esac
+  done
+}
+
+teardown() { keep_output; rm -rf "$T"; }
+
+# tool ARG...: run the tool on the copy. A test gives answers through a pipe.
+tool() {
+  if [ -p /dev/stdin ]; then "$PY" -I "$T/repo/tools/prompt.py" --repo "$T/repo" "$@" >"$T/out" 2>&1
+  else "$PY" -I "$T/repo/tools/prompt.py" --repo "$T/repo" "$@" >"$T/out" 2>&1 </dev/null
+  fi
+}
+# copy_setup_sh ARG...: run the setup.sh of the copy.
+copy_setup_sh() { ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$T/repo/setup.sh" "$@" >"$T/out" 2>&1 </dev/null; }
+
+# hand_edit: change the config as a person would.
+hand_edit() {
+  sed 's/"final_space": true/"final_space": false/' "$T/repo/$CONFIG" > "$T/edit" && mv "$T/edit" "$T/repo/$CONFIG"
+}
+
+snapshot() { (cd "$T/repo/zsh" && cksum oh-my-posh*); }
+
+test_repo_config_matches_the_answers() {
+  setup
+  need "$PY" || { teardown; return; }
+  "$PY" -I "$REPO_DIR/tools/prompt.py" --check >"$T/out" 2>&1; rc=$?
+  check '[ $rc = 0 ]' "$CONFIG does not match $ANSWERS. Change the prompt with ./setup.sh prompt."
+  teardown
+}
+
+test_tool_compiles() {
+  setup
+  need "$PY" || { teardown; return; }
+  check '"$PY" -m py_compile "$T/repo/tools/prompt.py" >"$T/out" 2>&1' "tools/prompt.py does not compile with $PY"
+  teardown
+}
+
+test_print_and_check() {
+  setup
+  need "$PY" || { teardown; return; }
+  tool --print
+  check 'cmp -s "$T/out" "$T/repo/$CONFIG"' "--print differs from $CONFIG"
+  check 'grep -q "\"mbconfigs\": \"Built by tools/prompt.py" "$T/out"' "no header key in the config"
+  hand_edit
+  tool --check; rc=$?
+  check '[ $rc = 1 ]' "--check passed after a hand edit"
+  check 'grep -q "does not match" "$T/out"' "--check gave no message"
+  teardown
+}
+
+test_real_oh_my_posh_reads_the_built_config() {
+  setup
+  need "$PY" oh-my-posh || { teardown; return; }
+  printf 'y\n' | tool --set lines=1 --set time=null
+  check 'oh-my-posh config export --config "$T/repo/$CONFIG" >/dev/null 2>&1' "oh-my-posh cannot read a one-line config"
+  teardown
+}
+
+test_set_writes_both_files() {
+  setup
+  need "$PY" || { teardown; return; }
+  cp "$T/repo/$CONFIG" "$T/config.orig"
+  cp "$T/repo/$ANSWERS" "$T/answers.orig"
+  printf 'y\n' | tool --set time=null --set spacing=false
+  check 'grep -q "\"time\": null" "$T/repo/$ANSWERS"' "time not written"
+  check 'grep -q "\"spacing\": false" "$T/repo/$ANSWERS"' "spacing not written"
+  check '! grep -q "\"type\": \"time\"" "$T/repo/$CONFIG"' "the config still has a time segment"
+  check 'cmp -s "$T/repo/$CONFIG.bak" "$T/config.orig"' "no backup of the config"
+  check 'cmp -s "$T/repo/$ANSWERS.bak" "$T/answers.orig"' "no backup of the answers"
+  check 'grep -q "./setup.sh configs" "$T/out"' "next commands not shown"
+  tool --check; rc=$?
+  check '[ $rc = 0 ]' "the written files do not match"
+  teardown
+}
+
+test_set_with_no_answer_changes_nothing() {
+  setup
+  need "$PY" || { teardown; return; }
+  before=$(snapshot)
+  tool --set time=null
+  check '[ "$(snapshot)" = "$before" ]' "the files changed with no answer"
+  check 'grep -q "Nothing was changed" "$T/out"' "no message"
+  printf 'y\n' | tool --set sep=slanted
+  check 'grep -q "No change" "$T/out"' "a set to the same value is a change"
+  check '[ "$(snapshot)" = "$before" ]' "the files changed with the same value"
+  teardown
+}
+
+test_hand_edit_is_not_overwritten() {
+  setup
+  need "$PY" || { teardown; return; }
+  hand_edit
+  before=$(snapshot)
+  printf 'y\ny\n' | tool --set time=null
+  check '[ "$(snapshot)" = "$before" ]' "the tool overwrote a hand edit"
+  check 'grep -q "final_space" "$T/out"' "the hand edit was not shown"
+  printf 'o\ny\n' | tool --set time=null
+  check 'grep -q "\"final_space\": true" "$T/repo/$CONFIG"' "overwrite kept the hand edit"
+  check 'grep -q "\"final_space\": false" "$T/repo/$CONFIG.bak"' "no backup of the hand edit"
+  teardown
+}
+
+test_overwrite_with_no_change_of_answers() {
+  setup
+  need "$PY" || { teardown; return; }
+  hand_edit
+  printf 'o\ny\n' | tool --set sep=slanted
+  tool --check; rc=$?
+  check '[ $rc = 0 ]' "overwrite with the same answers did not write"
+  teardown
+}
+
+test_bad_answers_are_rejected() {
+  setup
+  need "$PY" || { teardown; return; }
+  tool --set time=noon; rc=$?
+  check '[ $rc = 2 ] && grep -q "bad value for time: noon" "$T/out"' "accepted a bad --set value"
+  tool --set colour=red; rc=$?
+  check '[ $rc = 2 ] && grep -q "KEY=VALUE" "$T/out"' "accepted a bad --set key"
+  sed 's/"style"/"colour"/' "$T/repo/$ANSWERS" > "$T/a" && mv "$T/a" "$T/repo/$ANSWERS"
+  tool --check; rc=$?
+  check '[ $rc = 2 ] && grep -q "unknown key in $ANSWERS: colour" "$T/out"' "accepted an unknown key"
+  sed 's/"colour": "rainbow"/"style": "neon"/' "$T/repo/$ANSWERS" > "$T/a" && mv "$T/a" "$T/repo/$ANSWERS"
+  tool --check; rc=$?
+  check '[ $rc = 2 ] && grep -q "bad value for style" "$T/out"' "accepted a bad value"
+  sed 's/"style": "neon"/"style": "rainbow"/; s/"lines": 2/"lines": true/' "$T/repo/$ANSWERS" > "$T/a" && mv "$T/a" "$T/repo/$ANSWERS"
+  tool --check; rc=$?
+  check '[ $rc = 2 ] && grep -q "bad value for lines" "$T/out"' "accepted true for a number"
+  teardown
+}
+
+test_setup_prompt_with_no_input_changes_nothing() {
+  setup
+  need "$PY" oh-my-posh || { teardown; return; }
+  before=$(snapshot)
+  (cd "$T" && copy_setup_sh prompt); rc=$?
+  check '[ $rc = 0 ]' "setup.sh prompt failed"
+  check '[ "$(snapshot)" = "$before" ]' "setup.sh prompt changed the files"
+  check 'grep -q "No change" "$T/out"' "no message"
+  check '! grep -q Traceback "$T/out"' "the tool failed"
+  teardown
+}
+
+test_setup_prompt_needs_oh_my_posh() {
+  setup
+  need "$PY" || { teardown; return; }
+  mkdir "$T/bin"
+  ln -s "$(command -v "$PY")" "$T/bin/python3"
+  PATH="$T/bin:/usr/bin:/bin" copy_setup_sh prompt; rc=$?
+  if [ -x /usr/bin/oh-my-posh ] || [ -x /bin/oh-my-posh ]; then skip "oh-my-posh is in /usr/bin"
+  else check '[ $rc = 1 ] && grep -q "oh-my-posh is not installed" "$T/out"' "no message with no oh-my-posh"
+  fi
+  teardown
+}
+
+test_setup_prompt_rejects_other_steps() {
+  setup
+  copy_setup_sh prompt configs; rc=$?
+  check '[ $rc != 0 ] && grep -q "cannot go with" "$T/out"' "accepted prompt with a step"
+  teardown
+}
+
+test_doctor_warns_after_a_hand_edit() {
+  setup
+  need "$PY" || { teardown; return; }
+  ${MBC_TEST_BASH:-bash} "$T/repo/lib/configs.sh" check --modules zsh >"$T/out" 2>&1
+  check '! grep -q "does not match" "$T/out"' "warned with no hand edit"
+  hand_edit
+  ${MBC_TEST_BASH:-bash} "$T/repo/lib/configs.sh" check --modules zsh >"$T/out" 2>&1
+  check 'grep -q "zsh/oh-my-posh.json does not match zsh/oh-my-posh.answers.json" "$T/out"' "no warning after a hand edit"
+  teardown
+}
+
+run_tests

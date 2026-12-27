@@ -16,16 +16,14 @@ and [AGENTS.md](../AGENTS.md) describe the layout and the installer.
 | [backlog.md](backlog.md) | Choosing or finishing work, or Mark asks what waits for him |
 | [decisions.md](decisions.md) | Changing a rule of the installer; proposing an idea (check Not planned) |
 | [research/2026-12-26-provisioning.md](research/2026-12-26-provisioning.md) | Installing software in setup; the zsh stack; other provisioning tools |
-| [research/2026-12-26-prompt.md](research/2026-12-26-prompt.md) | Changing the zsh prompt; Mark's oh-my-posh prompt and the picker; starship as the fallback |
+| [research/2026-12-26-prompt.md](research/2026-12-26-prompt.md) | Changing the zsh prompt or `tools/prompt.py`; Mark's oh-my-posh prompt; starship as the fallback |
 | archive/ | Only for the history or the reason of a decision |
 
 ## Proposals
 
 Open proposals only.
 
-| ID | Title | Status |
-|---|---|---|
-| [0005](proposals/0005-prompt-tool.md) | Edit the prompt with a tool and an answers file | accepted |
+None.
 
 ## Local rules
 

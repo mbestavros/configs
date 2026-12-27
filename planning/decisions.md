@@ -65,6 +65,11 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
   checks its history for the git aliases. The prompt is the one Mark chose
   in the [prompt study](research/2026-12-26-prompt.md), section 8.
   Starship is the fallback (Mark).
+- 2026-12-27: `zsh/oh-my-posh.answers.json` is the source of the prompt.
+  `tools/prompt.py` (`./setup.sh prompt`) builds `zsh/oh-my-posh.json` from
+  it. It edits only these repo files, and prints the install commands. Its
+  theme gallery writes nothing. CI fails when the two files do not match
+  (Mark, [0005](archive/proposals/0005-prompt-tool.md)).
 - 2026-12-27: `PROMPT_THEME`, default `oh-my-posh`, turns the prompt on.
   The module skips it when `~/.zshrc` loaded another prompt (Mark).
 - 2026-12-27: On macOS, the zsh module puts Homebrew on `PATH` from the

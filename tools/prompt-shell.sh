@@ -1,11 +1,12 @@
 #!/bin/sh
 # Start a test zsh with an oh-my-posh config. No oh-my-zsh, no p10k.
-# Usage: 2026-12-27-prompt-shell.sh [CONFIG]. Type exit to leave.
+# Usage: tools/prompt-shell.sh [CONFIG]. The default is zsh/oh-my-posh.json.
+# Type exit to leave.
 dir=${XDG_CACHE_HOME:-$HOME/.cache}/mbconfigs-prompt
 mkdir -p "$dir/cache"
 here=$(cd "$(dirname "$0")" && pwd)
 OMP_TEST_DIR=$dir
-OMP_TEST_CONFIG=${1:-$here/2026-12-27-prompt-omp.json}
+OMP_TEST_CONFIG=${1:-$here/../zsh/oh-my-posh.json}
 export OMP_TEST_DIR OMP_TEST_CONFIG
 cat >"$dir/.zshrc" <<'RC'
 export XDG_CACHE_HOME=$OMP_TEST_DIR/cache

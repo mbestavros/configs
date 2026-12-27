@@ -593,6 +593,18 @@ prompt_report() {
     row "Installed" "oh-my-posh, but it cannot read zsh/oh-my-posh.json"
     warn "oh-my-posh $(oh-my-posh version 2>/dev/null) cannot read zsh/oh-my-posh.json. Upgrade oh-my-posh."
   fi
+  prompt_answers_check
+}
+
+# prompt_answers_check: warn when zsh/oh-my-posh.json is not built from the answers.
+prompt_answers_check() {
+  local out
+  in_list zsh "$ACTIVE" && [ "$PROMPT_THEME" = oh-my-posh ] && command -v python3 >/dev/null || return 0
+  out=$(python3 -I "$REPO_DIR/tools/prompt.py" --repo "$REPO_DIR" --check 2>&1) && return 0
+  case $out in
+    *"does not match"*) warn "zsh/oh-my-posh.json does not match zsh/oh-my-posh.answers.json. Run ./setup.sh prompt." ;;
+    *) warn "tools/prompt.py --check failed: $(printf '%s\n' "$out" | tail -n 1)" ;;
+  esac
 }
 
 # ---App configs---
@@ -736,6 +748,7 @@ check() {
   dotfile_blocks
   app_configs
   agent_skills
+  prompt_answers_check
   print_warnings
   printf '\n'
   if [ "$CHANGES" = 0 ]; then

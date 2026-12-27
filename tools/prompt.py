@@ -1,11 +1,16 @@
 #!/usr/bin/env -S python3 -I
-"""A p10k-style configure wizard for oh-my-posh, with a theme gallery.
+"""Change Mark's oh-my-posh prompt, in the style of p10k configure.
 
-Usage: 2026-12-27-prompt-picker.py
-Previews render in the current directory. The result, the answers, and the
-cache go to ~/.cache/mbconfigs-prompt. Try the result with
-2026-12-27-prompt-shell.sh.
+Usage: tools/prompt.py [--repo DIR] [--check | --print | --set KEY=VALUE...]
+
+zsh/oh-my-posh.answers.json is the source of the prompt. The tool builds
+zsh/oh-my-posh.json from it. With no option, it shows a menu with previews,
+then shows the diff and asks before it writes. Previews render in the
+current directory. The preview cache goes to ~/.cache/mbconfigs-prompt.
+The tool must run on Python 3.9, the python3 of the macOS Command Line Tools.
 """
+import argparse
+import difflib
 import json
 import os
 import re
@@ -13,17 +18,79 @@ import shutil
 import subprocess
 import sys
 
-SCRIPTS = os.path.dirname(os.path.abspath(__file__))
-HERE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "mbconfigs-prompt")
-os.makedirs(HERE, exist_ok=True)
-THEMES = os.environ.get("POSH_THEMES_PATH") or "/opt/homebrew/opt/oh-my-posh/themes"
-OUT = os.path.join(HERE, "omp-choice.json")
-TMP = os.path.join(HERE, "preview.json")
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "mbconfigs-prompt")
+PREVIEW = os.path.join(CACHE, "preview.json")
+TRY = os.path.join(CACHE, "try.json")
+FILTER = os.path.join(CACHE, "gallery-filter.json")
+FEATURES = os.path.join(CACHE, "cache", "theme-features.json")
 CWD = os.getcwd()
-ENV = dict(os.environ, XDG_CACHE_HOME=os.path.join(HERE, "cache"), MBC_JOBS="1")
+ENV = dict(os.environ, XDG_CACHE_HOME=os.path.join(CACHE, "cache"), MBC_JOBS="1")
+ANSWERS_FILE = "zsh/oh-my-posh.answers.json"
+CONFIG_FILE = "zsh/oh-my-posh.json"
+HEADER = f"Built by tools/prompt.py from {ANSWERS_FILE}. Run ./setup.sh prompt to change it."
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 OSC = re.compile(r"\x1b\][^\x07]*\x07")
 B, D, R = "\033[1m", "\033[2m", "\033[0m"
+
+
+# Output in the format of lib/output.sh.
+class Out:
+    pending = ""
+
+
+def die(msg):
+    print(f"ERROR: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def section(title):
+    Out.pending = title
+
+
+def flush_section():
+    if Out.pending:
+        print(f"\n{Out.pending}")
+        Out.pending = ""
+
+
+def row(label, text):
+    flush_section()
+    print(f"  {label:<14}  {text}")
+
+
+def note(text):
+    flush_section()
+    print(f"  {text}")
+
+
+def read_answer(question):
+    """Read one line. Raise EOFError at the end of the input."""
+    sys.stdout.write(question)
+    sys.stdout.flush()
+    line = sys.stdin.readline()
+    if not line:
+        print()
+        raise EOFError
+    line = line.rstrip("\n")
+    if not sys.stdin.isatty():
+        print(line)
+    return line.strip()
+
+
+def yes(question):
+    """Ask a question with the default no. The end of the input is no."""
+    try:
+        return read_answer(f"\n{question} [y/N] ").lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
+def theme_dir():
+    dirs = [os.environ.get("POSH_THEMES_PATH", ""), "/opt/homebrew/opt/oh-my-posh/themes",
+            "/usr/local/opt/oh-my-posh/themes", "/home/linuxbrew/.linuxbrew/opt/oh-my-posh/themes",
+            os.path.expanduser("~/.cache/oh-my-posh/themes")]
+    return next((d for d in dirs if d and os.path.isdir(d)), None)
 
 # Nerd Font v3 icons, the same as POWERLEVEL9K_MODE=nerdfont-v3.
 ICON = {"branch": "\uf126", "exec": "\uf252", "jobs": "\uf013", "python": "\ue73c", "time": "\uf017"}
@@ -290,7 +357,7 @@ def build(c):
         if frame in ("right", "full"):
             blocks.append({"type": "rprompt", "segments": [frame_seg(hl + corner["br"])]})
     cfg = {"$schema": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json",
-           "version": 4, "final_space": True, "blocks": blocks, "palette": PALETTE}
+           "mbconfigs": HEADER, "version": 4, "final_space": True, "blocks": blocks, "palette": PALETTE}
     if c["transient"]:
         cfg["transient_prompt"] = {"foreground": "p:c2",
                                    "foreground_templates": ["{{ if gt .Code 0 }}p:c1{{ end }}"],
@@ -346,19 +413,30 @@ def show_file(path, cmd="git status", only_current=False):
 
 
 def show(c):
-    with open(TMP, "w") as f:
+    os.makedirs(CACHE, exist_ok=True)
+    with open(PREVIEW, "w") as f:
         json.dump(build(c), f, ensure_ascii=False, indent=2)
-    show_file(TMP)
+    show_file(PREVIEW)
+
+
+def same(a, b):
+    """Equal, and the same type: True is not 1."""
+    return a == b and type(a) is type(b)
+
+
+def label_of(key, value):
+    options = next(q[2] for q in QUESTIONS if q[0] == key)
+    return next((label for label, v in options if same(v, value)), json.dumps(value))
 
 
 def ask(key, title, options, c):
     print(f"\n{B}== {title} =={R}")
     for i, (label, value) in enumerate(options, 1):
-        mark = "  (current)" if c[key] == value else ""
+        mark = "  (current)" if same(c[key], value) else ""
         print(f"\n{B}[{i}] {label}{mark}{R}")
         show(dict(c, **{key: value}))
     while True:
-        a = input(f"\nChoose 1-{len(options)}, Enter keeps current, b to go back: ").strip().lower()
+        a = read_answer(f"\nChoose 1-{len(options)}, Enter keeps current, b to go back: ").lower()
         if a == "b":
             return "back"
         if not a:
@@ -368,23 +446,70 @@ def ask(key, title, options, c):
             return None
 
 
-def save(src_text, ext):
-    out = OUT if ext == ".json" else os.path.splitext(OUT)[0] + ext
-    if input(f"\nWrite {out}? [y/N] ").strip().lower() == "y":
-        with open(out, "w") as f:
-            f.write(src_text)
-        print(f"Wrote {out}\nTry it: {SCRIPTS}/2026-12-27-prompt-shell.sh {out}")
+# ---Answers---
+class AnswersError(Exception):
+    pass
 
 
-def wizard():
-    c = dict(DEFAULTS)
+def valid(key, value):
+    return any(same(value, v) for _, v in next(q[2] for q in QUESTIONS if q[0] == key))
+
+
+def load_answers(repo):
+    path = os.path.join(repo, ANSWERS_FILE)
     try:
-        with open(ANSWERS) as f:
-            saved = json.load(f)
-        c.update({k: v for k, v in saved.items() if k in DEFAULTS and any(v == o[1] for q in QUESTIONS if q[0] == k for o in q[2])})
-        print("Starting from your saved answers. Enter keeps each one.")
-    except (OSError, ValueError):
-        pass
+        with open(path) as f:
+            data = json.load(f)
+    except OSError as e:
+        raise AnswersError(f"cannot read {ANSWERS_FILE}: {e.strerror}")
+    except ValueError as e:
+        raise AnswersError(f"{ANSWERS_FILE} is not valid JSON: {e}")
+    if not isinstance(data, dict) or not same(data.get("version"), 1):
+        raise AnswersError(f"{ANSWERS_FILE} must have \"version\": 1")
+    a = data.get("answers")
+    if not isinstance(a, dict):
+        raise AnswersError(f"{ANSWERS_FILE} has no \"answers\" object")
+    for k in a:
+        if k not in DEFAULTS:
+            raise AnswersError(f"unknown key in {ANSWERS_FILE}: {k}")
+    for k in DEFAULTS:
+        if k not in a:
+            raise AnswersError(f"{ANSWERS_FILE} has no value for {k}")
+        if not valid(k, a[k]):
+            raise AnswersError(f"bad value for {k} in {ANSWERS_FILE}: {json.dumps(a[k])}")
+    return {k: a[k] for k in DEFAULTS}
+
+
+def dump_answers(c):
+    return json.dumps({"version": 1, "answers": {k: c[k] for k in DEFAULTS}}, indent=2) + "\n"
+
+
+def set_answer(c, arg):
+    """Apply KEY=VALUE. VALUE is the option value as text or as JSON."""
+    key, eq, text = arg.partition("=")
+    if not eq or key not in DEFAULTS:
+        die(f"--set needs KEY=VALUE with a key of: {' '.join(DEFAULTS)}")
+    options = [v for _, v in next(q[2] for q in QUESTIONS if q[0] == key)]
+    for v in options:
+        if (isinstance(v, str) and text == v) or text == json.dumps(v):
+            c[key] = v
+            return
+    die(f"bad value for {key}: {text}. Values: {', '.join(json.dumps(v) for v in options)}")
+
+
+# ---Menu---
+def change_one(c):
+    qs = [q for q in QUESTIONS if not q[3] or q[3](c)]
+    print(f"\n{B}== Change one choice =={R}")
+    for i, (key, title, _, _) in enumerate(qs, 1):
+        print(f"[{i}] {title}: {label_of(key, c[key])}")
+    a = read_answer(f"\nChoose 1-{len(qs)}, Enter to go back: ")
+    if a.isdigit() and 1 <= int(a) <= len(qs):
+        key, title, options, _ = qs[int(a) - 1]
+        ask(key, title, options, c)
+
+
+def wizard(c):
     asked = []
     i = 0
     while i < len(QUESTIONS):
@@ -397,16 +522,132 @@ def wizard():
             continue
         asked.append(i)
         i += 1
-    print(f"\n{B}== Result =={R}")
-    show(c)
-    print(f"\n{D}Choices: " + ", ".join(f"{k}={c[k]}" for k in DEFAULTS) + R)
-    save(dumps(build(c)), ".json")
-    prev, _ = earlier_answers() if os.path.exists(ANSWERS) else ({}, None)
-    save_answers(dict(prev, **c))
 
 
-ANSWERS = os.path.join(HERE, "answers.json")
-FEATURES = os.path.join(HERE, "cache", "theme-features.json")
+def try_shell(c):
+    os.makedirs(CACHE, exist_ok=True)
+    with open(TRY, "w") as f:
+        f.write(dumps(build(c)))
+    print(f"{D}A test zsh with the new prompt. Type exit to come back.{R}")
+    subprocess.run(["sh", os.path.join(TOOLS, "prompt-shell.sh"), TRY])
+
+
+def menu(c):
+    while True:
+        print(f"\n{B}== Your prompt =={R}")
+        show(c)
+        print("\n[1] Change one choice")
+        print("[2] Go through all choices")
+        print("[3] Browse the bundled themes")
+        print("[4] Try in a live shell")
+        print("[q] Finish")
+        try:
+            a = read_answer("Choose 1-4 or q: ").lower()
+            if a == "1":
+                change_one(c)
+            elif a == "2":
+                wizard(c)
+            elif a == "3":
+                gallery(c)
+            elif a == "4":
+                try_shell(c)
+            elif a == "q":
+                return
+        except EOFError:
+            return
+
+
+# ---Write---
+def diff(old, new, old_name, new_name):
+    lines = difflib.unified_diff((old or "").splitlines(True), new.splitlines(True), old_name, new_name)
+    return "".join(lines)
+
+
+def write_files(repo, c, current, current_answers, force=False):
+    new = dumps(build(c))
+    new_answers = dump_answers(c)
+    if not force and new == current and new_answers == current_answers:
+        print("\nNo change.")
+        return 0
+    section("Changes")
+    note(f"The changes to {CONFIG_FILE} and {ANSWERS_FILE}:")
+    sys.stdout.write("\n" + diff(current, new, "a/" + CONFIG_FILE, "b/" + CONFIG_FILE))
+    sys.stdout.write(diff(current_answers, new_answers, "a/" + ANSWERS_FILE, "b/" + ANSWERS_FILE))
+    if not yes(f"Write {CONFIG_FILE} and the answers?"):
+        print("Nothing was changed.")
+        return 0
+    for name, text in ((CONFIG_FILE, new), (ANSWERS_FILE, new_answers)):
+        path = os.path.join(repo, name)
+        if os.path.exists(path):
+            shutil.copy2(path, path + ".bak")
+        with open(path, "w") as f:
+            f.write(text)
+    section("Written")
+    row(CONFIG_FILE, f"backup in {CONFIG_FILE}.bak")
+    row(ANSWERS_FILE, f"backup in {ANSWERS_FILE}.bak")
+    section("Next")
+    note("Install the prompt:  ./setup.sh configs")
+    note("Load it here:        exec zsh")
+    note(f"Commit the changes:  git diff {CONFIG_FILE} {ANSWERS_FILE}")
+    flush_section()
+    return 0
+
+
+def read_text(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def main():
+    p = argparse.ArgumentParser(description="Change the oh-my-posh prompt of configs.")
+    p.add_argument("--repo", default=os.path.dirname(TOOLS), help="the repo root")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="exit 1 if the config does not match the answers")
+    mode.add_argument("--print", action="store_true", help="print the config built from the answers")
+    mode.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                      help="change an answer with no menu; you can repeat it")
+    args = p.parse_args()
+    repo = os.path.abspath(args.repo)
+    try:
+        answers = load_answers(repo)
+    except AnswersError as e:
+        die(str(e))
+    built = dumps(build(answers))
+    current = read_text(os.path.join(repo, CONFIG_FILE))
+    if args.print:
+        sys.stdout.write(built)
+        return 0
+    if args.check:
+        if current == built:
+            return 0
+        print(f"{CONFIG_FILE} does not match {ANSWERS_FILE}. Run ./setup.sh prompt.")
+        return 1
+
+    c = dict(answers)
+    for arg in args.set:
+        set_answer(c, arg)
+    if not args.set and not shutil.which("oh-my-posh"):
+        die("oh-my-posh is not installed. The previews need it.")
+    if current != built:
+        section("Hand edit")
+        note(f"{CONFIG_FILE} does not match {ANSWERS_FILE}. A write replaces these lines:")
+        sys.stdout.write("\n" + diff(current, built, "a/" + CONFIG_FILE, "b/" + CONFIG_FILE))
+        try:
+            a = read_answer(f"\n[o]verwrite {CONFIG_FILE} with the answers, [q]uit: [q] ").lower()
+        except EOFError:
+            a = ""
+        if a != "o":
+            print("Nothing was changed. Put the hand edit into the answers or the tool first.")
+            return 1
+    if not args.set:
+        menu(c)
+    return write_files(repo, c, current, read_text(os.path.join(repo, ANSWERS_FILE)), force=current != built)
+
+
+# ---Theme gallery---
 SHAPE_OF = {}
 for _name, _glyphs in (("sharp", "\ue0b0\ue0b2\ue0b1\ue0b3"), ("round", "\ue0b4\ue0b6\ue0b5\ue0b7"),
                        ("slanted", "\ue0b8\ue0ba\ue0bc\ue0be\ue0b9\ue0bb\ue0bd\ue0bf")):
@@ -448,8 +689,8 @@ def features(cfg):
     }
 
 
-def theme_features():
-    names = sorted(n for n in os.listdir(THEMES) if ".omp." in n)
+def theme_features(themes):
+    names = sorted(n for n in os.listdir(themes) if ".omp." in n)
     try:
         with open(FEATURES) as f:
             cached = json.load(f)
@@ -460,7 +701,7 @@ def theme_features():
     print(f"{D}Reading {len(names)} themes once...{R}")
     out = {}
     for n in names:
-        r = subprocess.run(["oh-my-posh", "config", "export", "-c", os.path.join(THEMES, n), "--format", "json"],
+        r = subprocess.run(["oh-my-posh", "config", "export", "-c", os.path.join(themes, n), "--format", "json"],
                            env=ENV, capture_output=True, text=True)
         try:
             out[n] = features(json.loads(r.stdout))
@@ -471,25 +712,6 @@ def theme_features():
     with open(FEATURES, "w") as f:
         json.dump(out, f)
     return out
-
-
-def earlier_answers():
-    """Saved answers, else the traits of the last saved config."""
-    try:
-        with open(ANSWERS) as f:
-            return json.load(f), "your saved answers"
-    except (OSError, ValueError):
-        pass
-    try:
-        with open(OUT) as f:
-            return features(json.load(f)), os.path.basename(OUT)
-    except (OSError, ValueError):
-        return {}, None
-
-
-def save_answers(a):
-    with open(ANSWERS, "w") as f:
-        json.dump(a, f, indent=2)
 
 
 FILTERS = [
@@ -527,12 +749,15 @@ def from_build(a):
     return m
 
 
-def narrow(feats):
+def narrow(feats, themes, c):
     """Ask the filter questions. Each answer narrows the themes for the next one."""
-    prev, source = earlier_answers()
-    prev = dict(from_build(prev), **prev.get("filter", {}))
-    if source:
-        print(f"Enter keeps the answer from {source}, marked with *.")
+    try:
+        with open(FILTER) as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        saved = {}
+    prev = dict(from_build(c), **saved)
+    print("Enter keeps the answer marked with *: your prompt, or your last filter.")
     chosen, names = {}, sorted(feats)
     for key, title, labels in FILTERS:
         counts = {}
@@ -547,11 +772,11 @@ def narrow(feats):
             ex = next(n for n in names if value_of(feats[n], key) == v)
             star = " *" if prev.get(key) == v else ""
             print(f"\n{B}[{i}] {labels[v]}{star}{R}  {D}{counts[v]} themes, for example {ex}{R}")
-            show_file(os.path.join(THEMES, ex), only_current=True)
+            show_file(os.path.join(themes, ex), only_current=True)
         default = prev.get(key) if prev.get(key) in opts else None
         hint = "Enter keeps *" if default is not None else "Enter for any"
         while True:
-            a = input(f"\nChoose 1-{len(opts)}, a for any, {hint}, l to list themes now: ").strip().lower()
+            a = read_answer(f"\nChoose 1-{len(opts)}, a for any, {hint}, l to list themes now: ").lower()
             if a == "l":
                 return names, chosen
             if a == "a" or (not a and default is None):
@@ -565,22 +790,29 @@ def narrow(feats):
     return names, chosen
 
 
-def gallery():
-    feats = theme_features()
+def gallery(c):
+    """Show the bundled themes. Write nothing: a theme cannot be saved as answers."""
+    themes = theme_dir()
+    if not themes:
+        print("No oh-my-posh themes found. Set POSH_THEMES_PATH to the themes folder.")
+        return
+    feats = theme_features(themes)
     names = sorted(feats)
-    if input(f"\nNarrow the {len(names)} themes with questions first? [Y/n] ").strip().lower() != "n":
-        names, chosen = narrow(feats)
+    if read_answer(f"\nNarrow the {len(names)} themes with questions first? [Y/n] ").lower() != "n":
+        names, chosen = narrow(feats, themes, c)
         if chosen:
-            prev = earlier_answers()[0] if os.path.exists(ANSWERS) else {}
-            save_answers(dict(prev, filter=chosen))
+            os.makedirs(CACHE, exist_ok=True)
+            with open(FILTER, "w") as f:
+                json.dump(chosen, f)
+    print(f"{D}The gallery is for ideas. To use an idea, change your choices.{R}")
     shown, page, size = names, 0, 8
     while True:
         start = page * size
         for n, name in enumerate(shown[start:start + size], start + 1):
             print(f"\n{B}[{n}] {name}{R}")
-            show_file(os.path.join(THEMES, name), only_current=True)
+            show_file(os.path.join(themes, name), only_current=True)
         print(f"\n{D}{start + 1}-{min(start + size, len(shown))} of {len(shown)}.{R}")
-        a = input("Number to pick, Enter for next page, p for previous, /text to filter, q to quit: ").strip()
+        a = read_answer("Enter for next page, p for previous, /text to filter, q to go back: ")
         if a == "q":
             return
         if a == "p":
@@ -588,27 +820,13 @@ def gallery():
         elif a.startswith("/"):
             shown = [n for n in names if a[1:].lower() in n.lower()] or names
             page = 0
-        elif a.isdigit() and 1 <= int(a) <= len(shown):
-            path = os.path.join(THEMES, shown[int(a) - 1])
-            with open(path) as f:
-                save(f.read(), os.path.splitext(path)[1])
-            return
         elif not a:
             page = page + 1 if start + size < len(shown) else 0
 
 
-def main():
-    print(f"Previews render in {CWD}, with one background job and a zero exit status.")
-    print("[1] Build a prompt from your draft, question by question (like p10k configure)")
-    print("[2] Browse the bundled themes")
-    a = input("Choose 1 or 2: ").strip()
-    gallery() if a == "2" else wizard()
-    if os.path.exists(TMP):
-        os.remove(TMP)
-
-
 if __name__ == "__main__":
     try:
-        main()
-    except (KeyboardInterrupt, EOFError):
-        print()
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print("\nNothing was changed.")
+        sys.exit(130)

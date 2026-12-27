@@ -92,6 +92,20 @@ On macOS, the module also puts Homebrew on `PATH`, as `brew shellenv` does, but 
 
 The zsh module loads [oh-my-posh](https://ohmyposh.dev) with `zsh/oh-my-posh.json` when oh-my-posh is installed. The design of the prompt is in `planning/research/2026-12-26-prompt.md`.
 
+To change the prompt, run `./setup.sh prompt`. It needs `python3` and oh-my-posh.
+
+```sh
+./setup.sh prompt          # choose with previews; it shows the diff, then asks
+./setup.sh configs         # install the new prompt
+exec zsh                   # load it in this shell
+```
+
+- `zsh/oh-my-posh.answers.json` holds your choices. It is the source of the prompt. The tool builds `zsh/oh-my-posh.json` from it. Do not edit `zsh/oh-my-posh.json` by hand.
+- The tool changes only these two files in the repo, with a `.bak` copy of each. Commit them to use the prompt on other machines.
+- If `zsh/oh-my-posh.json` has a hand edit, the tool shows it and asks before it overwrites it. Doctor and CI report a config that does not match the answers.
+- The menu can also show the themes that come with oh-my-posh, for ideas, and start a test shell with the new prompt. The gallery writes nothing.
+- For scripts: `tools/prompt.py --check`, `--print`, and `--set KEY=VALUE`. See `tools/prompt.py --help`.
+
 - Set `PROMPT_THEME=none` in `install.conf` to turn it off.
 - If `~/.zshrc` or `~/.zshrc.local` loads another prompt (powerlevel10k, an oh-my-zsh theme, starship, or oh-my-posh), the module does not load its own.
 - The prompt uses Nerd Font glyphs. The font must be in the terminal that shows the prompt: over SSH, on the client, not on the server. Ghostty has the glyphs built in.
@@ -146,6 +160,7 @@ The `skills` module makes the skills in `skills/` available to coding agents. Ea
 | `Brewfile` | The Homebrew packages (see Packages) | `./setup.sh packages` |
 | `packages/` | The Fedora package list | `./setup.sh packages` |
 | `lib/` | The config engine and the output functions of `setup.sh` | Not installed |
+| `tools/` | The prompt tool, `./setup.sh prompt` (see Prompt) | Not installed |
 | `planning/` | Planned features and designs (see `planning/README.md`) | Not installed |
 
 Put settings for one machine in `~/.zshrc.local`. See `zsh/zshrc.local.example`.
@@ -155,6 +170,7 @@ Put settings for one machine in `~/.zshrc.local`. See `zsh/zshrc.local.example`.
 ```sh
 tests/configs_test.sh                       # skips a test when a tool is missing
 tests/setup_test.sh                         # setup and doctor, with fakes for chsh, brew, gh, and others
+tests/prompt_test.sh                        # the prompt tool; MBC_TEST_PYTHON=/usr/bin/python3 for Python 3.9
 MBC_REQUIRE_ALL=1 tests/configs_test.sh     # fails instead of skips
 MBC_TEST_BASH=/bin/bash tests/configs_test.sh   # runs setup.sh with macOS bash 3.2
 shellcheck setup.sh lib/*.sh tests/*.sh

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "answers": {
+    "style": "rainbow",
+    "charset": "nerd",
+    "bg": "c236",
+    "icons": "many",
+    "flow": "concise",
+    "time": "15:04:05",
+    "sep": "slanted",
+    "tail": "flat",
+    "lines": 2,
+    "connect": "dotted",
+    "frame": "left",
+    "spacing": true,
+    "transient": false,
+    "streaming": true
+  }
+}

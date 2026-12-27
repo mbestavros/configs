@@ -1,5 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/main/themes/schema.json",
+  "mbconfigs": "Built by tools/prompt.py from zsh/oh-my-posh.answers.json. Run ./setup.sh prompt to change it.",
   "version": 4,
   "final_space": true,
   "blocks": [

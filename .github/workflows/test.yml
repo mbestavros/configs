@@ -42,11 +42,14 @@ jobs:
         run: |
           tests/configs_test.sh
           tests/setup_test.sh
+          tests/prompt_test.sh
 
-      - name: Tests with /bin/bash 3.2
+      - name: Tests with /bin/bash 3.2 and /usr/bin/python3
         if: runner.os == 'macOS'
         env:
           MBC_TEST_BASH: /bin/bash
+          MBC_TEST_PYTHON: /usr/bin/python3
         run: |
           tests/configs_test.sh
           tests/setup_test.sh
+          tests/prompt_test.sh

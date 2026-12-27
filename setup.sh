@@ -17,6 +17,7 @@ usage() {
 Usage: ./setup.sh [STEP...] [options]
        ./setup.sh doctor [options]
        ./setup.sh uninstall [options]
+       ./setup.sh prompt
 
 With no step, run each step in order: packages shell configs git ssh github.
 First, setup checks the tools that you install by hand: the Command Line
@@ -46,6 +47,10 @@ Commands:
                        what an install with other settings would change.
   uninstall            Remove the marked blocks and the skill links. Show the
                        changes, then ask.
+  prompt               Change the zsh prompt. Edit the choices in
+                       zsh/oh-my-posh.answers.json with previews, then build
+                       zsh/oh-my-posh.json. Show the diff, then ask. It changes
+                       only the repo. Needs python3 and oh-my-posh.
 
 Options:
   -y, --yes            Ask nothing. Only for configs and uninstall.
@@ -84,7 +89,7 @@ while [ $# -gt 0 ]; do
       ENGINE_OPTS+=("$1" "$2"); shift ;;
     -h|--help) usage; exit 0 ;;
     -*) usage >&2; die "unknown option: $1" ;;
-    doctor|uninstall)
+    doctor|uninstall|prompt)
       [ -z "$COMMAND$ONLY" ] || die "$1 cannot go with other steps or commands"
       COMMAND=$1 ;;
     *)
@@ -557,8 +562,19 @@ guided() {
   case $RESULTS in *" failed"*) return 1 ;; esac
 }
 
+# prompt_tool: run tools/prompt.py. It changes only files in the repo.
+prompt_tool() {
+  local tool
+  for tool in python3 oh-my-posh; do
+    command -v "$tool" >/dev/null || warn "$tool is not installed. ./setup.sh prompt needs it."
+  done
+  if [ "$WARNINGS" -gt 0 ]; then print_warnings; exit 1; fi
+  exec python3 -I "$REPO_DIR/tools/prompt.py" --repo "$REPO_DIR"
+}
+
 case $COMMAND in
   doctor) doctor ;;
+  prompt) prompt_tool ;;
   uninstall) confirm uninstall "Remove the blocks and links?" n ;;
   *) guided ;;
 esac

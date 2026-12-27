@@ -2,3 +2,5 @@
 *.swp
 *.swo
 .DS_Store
+# Backups from tools/prompt.py
+*.bak
