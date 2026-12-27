@@ -1,0 +1,162 @@
+# Draft for planning/research/2026-12-26-starship.md. Not installed.
+# It follows the p10k "rainbow" layout in ~/.p10k.zsh. Colors are 256-color palette numbers, as in p10k.
+
+"$schema" = "https://starship.rs/config-schema.json"
+
+add_newline = true
+command_timeout = 500
+
+format = """\
+[](fg:7)\
+$os\
+[](fg:7 bg:4)\
+$directory\
+[](fg:4)\
+([](fg:2)$git_branch$git_state$git_status[](fg:2))\
+ """
+
+right_format = """\
+$status\
+$cmd_duration\
+$jobs\
+$direnv\
+$python\
+$nix_shell\
+$container\
+$kubernetes\
+$aws\
+$gcloud\
+$azure\
+$terraform\
+$username\
+$hostname\
+[](fg:7)\
+$time\
+"""
+
+[os]
+disabled = false
+style = "fg:232 bg:7"
+format = "[$symbol]($style)"
+
+[os.symbols]
+Macos = " "
+Fedora = " "
+Linux = " "
+Ubuntu = " "
+Debian = " "
+Arch = " "
+
+[directory]
+style = "bold fg:254 bg:4"
+before_repo_root_style = "fg:254 bg:4"
+repo_root_style = "bold fg:254 bg:4"
+format = "[ $path ]($style)[$read_only]($read_only_style)"
+repo_root_format = "[ $before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path ]($style)[$read_only]($read_only_style)"
+read_only = " "
+read_only_style = "fg:1 bg:4"
+truncation_length = 0
+truncate_to_repo = false
+fish_style_pwd_dir_length = 1
+
+[git_branch]
+symbol = " "
+style = "fg:0 bg:2"
+format = "[ $symbol$branch ]($style)"
+
+[git_state]
+style = "fg:0 bg:2"
+format = "[\\($state( $progress_current/$progress_total)\\) ]($style)"
+
+[git_status]
+style = "fg:0 bg:3"
+format = "([](fg:2 bg:3)[ $all_status$ahead_behind ]($style)[](fg:3 bg:2))"
+modified = "!${count}"
+untracked = "?${count}"
+staged = "+${count}"
+deleted = "✘${count}"
+conflicted = "~${count}"
+stashed = "*${count}"
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇣${behind_count}⇡${ahead_count}"
+
+[status]
+disabled = false
+symbol = "✘"
+success_symbol = ""
+style = "fg:3 bg:1"
+format = "[](fg:1)[ $symbol $status ]($style)"
+pipestatus = true
+pipestatus_separator = "|"
+pipestatus_segment_format = "$status"
+pipestatus_format = "[](fg:1)[ ✘ $pipestatus ]($style)"
+
+[cmd_duration]
+min_time = 3_000
+style = "fg:0 bg:3"
+format = "[](fg:3)[ $duration  ]($style)"
+
+[jobs]
+symbol = " "
+style = "fg:6 bg:0"
+format = "[](fg:0)[ $symbol$number ]($style)"
+
+[direnv]
+disabled = false
+style = "fg:3 bg:0"
+format = "[](fg:0)[ $loaded/$allowed ]($style)"
+
+[python]
+# p10k shows only an active virtualenv, not the Python version of a project.
+detect_extensions = []
+detect_files = []
+style = "fg:0 bg:4"
+format = "([](fg:4)[ $virtualenv ]($style))"
+
+[nix_shell]
+style = "fg:0 bg:4"
+format = "[](fg:4)[ $state ]($style)"
+
+[container]
+style = "fg:0 bg:5"
+format = "[](fg:5)[ ⬢ $name ]($style)"
+
+[kubernetes]
+disabled = false
+style = "fg:7 bg:5"
+format = "[](fg:5)[ ☸ $context ]($style)"
+detect_env_vars = ["KUBECONFIG"]
+
+[aws]
+style = "fg:0 bg:208"
+format = "([](fg:208)[ $profile ]($style))"
+
+[gcloud]
+style = "fg:7 bg:4"
+format = "([](fg:4)[ $project ]($style))"
+detect_env_vars = ["CLOUDSDK_CONFIG", "CLOUDSDK_ACTIVE_CONFIG_NAME"]
+
+[azure]
+style = "fg:7 bg:4"
+format = "[](fg:4)[ $subscription ]($style)"
+
+[terraform]
+style = "fg:4 bg:0"
+format = "[](fg:0)[ $workspace ]($style)"
+
+[username]
+style_user = "fg:3 bg:0"
+style_root = "fg:1 bg:0"
+format = "[](fg:0)[ $user]($style)"
+
+[hostname]
+ssh_symbol = ""
+style = "fg:3 bg:0"
+format = "[@$hostname ]($style)"
+
+[time]
+disabled = false
+time_format = "%H:%M:%S"
+style = "fg:0 bg:7"
+format = "[ $time  ]($style)"

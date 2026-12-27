@@ -8,6 +8,8 @@ waits for him.
 - Review [0003](proposals/0003-brewfile.md#open-questions): Q1 to Q8.
   Q1 needs `brew bundle dump` from each Mac. Q5 to Q8 come from the
   [research](research/2026-12-26-provisioning.md).
+- Review the [starship study](research/2026-12-26-starship.md#open-questions-for-mark):
+  Q1 to Q3. It changes the answer to 0003 Q8.
 
 ## Ready
 
