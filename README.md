@@ -98,7 +98,7 @@ The `skills` module makes the skills in `skills/` available to coding agents. Ea
 | `zsh/` | Aliases, PATH, OS-specific settings, greeting, shared ssh-agent | `~/.zshrc` (bottom) |
 | `git/` | Shared settings and SSH push for GitHub | `~/.gitconfig` (top) |
 | `vim/` | Editor settings | `~/.vimrc` (top) |
-| `tmux/` | Mouse, clipboard over SSH, key bindings, status bar | `~/.tmux.conf` (top) |
+| `tmux/` | Mouse, clipboard over SSH, key bindings, status bar with a spacer line | `~/.tmux.conf` (top) |
 | `ssh/` | github.com settings (see `ssh/README.md`) | `~/.ssh/config` (top) |
 | `apps/` | App configs. `ghostty`, `zed`, and `vscode` install with the installer. The rest install by hand. | See each directory |
 | `skills/` | Agent skills (see Agent skills) | Symlinks in each `SKILL_DIRS` folder |

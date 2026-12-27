@@ -39,6 +39,12 @@ History: [0004](archive/proposals/0004-guided-setup.md).
 - 2026-12-26: The skills module links each skill into each `SKILL_DIRS`
   folder. Skills use only the portable Agent Skills format (Mark).
 
+## tmux module
+
+- 2026-12-26: The status area has two lines: a blank spacer line next to the
+  panes, then the bar on a gray background. The colors use the 256-color
+  palette, not true color (Mark).
+
 ## CI
 
 - 2026-12-26: CI uses the latest runner images and tool versions, with no
@@ -61,3 +67,4 @@ Do not propose these again unless the reason no longer applies.
 | Start tmux on SSH login | The iPad SSH client config already does this. | 2026-12-26 |
 | A separate `--status` flag (0001) | Merged into 0004 as `setup.sh doctor`. | 2026-12-26 |
 | A `curl \| bash` install | Mark clones the repo by hand. | 2026-12-26 |
+| An overline divider on the tmux status bar | It looked wrong. The spacer line replaces it. | 2026-12-26 |
