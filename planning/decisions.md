@@ -26,6 +26,9 @@ propose an idea.
 - 2026-12-26: The greeting shows only the commit check. It reads files and
   starts no process. Add a saved doctor result later only if the check
   does not find enough (Mark).
+- 2026-12-26: Setup does not download and run scripts. It installs from
+  package managers with lists in the repo, from Apple's installers, and
+  from packages with a checked signature (Mark).
 - 2026-12-26: Mark clones the repo by hand. There is no `curl | bash`
   install (Mark).
 
