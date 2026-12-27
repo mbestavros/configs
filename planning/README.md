@@ -17,6 +17,7 @@ and [AGENTS.md](../AGENTS.md) describe the layout and the installer.
 | [decisions.md](decisions.md) | Changing a rule of the installer; proposing an idea (check Not planned) |
 | [research/2026-12-26-provisioning.md](research/2026-12-26-provisioning.md) | Installing software in setup; the zsh stack; other provisioning tools |
 | [research/2026-12-26-prompt.md](research/2026-12-26-prompt.md) | Changing the zsh prompt or `tools/prompt.py`; Mark's oh-my-posh prompt; starship as the fallback |
+| [reviews/2026-12-27-prompt.md](reviews/2026-12-27-prompt.md) | Fixing a prompt finding (P1 to P14), or changing `tools/prompt.py` or `zsh/prompt.zsh` |
 | archive/ | Only for the history or the reason of a decision |
 
 ## Proposals
@@ -24,6 +25,14 @@ and [AGENTS.md](../AGENTS.md) describe the layout and the installer.
 Open proposals only.
 
 None.
+
+## Reviews
+
+Open reviews only. Finding prefixes used so far: P.
+
+| Review | Topic |
+|---|---|
+| [reviews/2026-12-27-prompt.md](reviews/2026-12-27-prompt.md) | The oh-my-posh prompt and `tools/prompt.py`: use of oh-my-posh, bugs, complexity |
 
 ## Local rules
 
