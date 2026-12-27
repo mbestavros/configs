@@ -79,6 +79,7 @@ What oh-my-zsh gives on this Mac, measured on 2026-12-26 with a diff of the shel
 
 - A new file, `zsh/options.zsh`, holds the settings above. `init.zsh` sources it before `plugins.zsh`.
 - The prompt: if `oh-my-posh` is installed and `~/.zshrc` did not load another theme, the zsh module runs `oh-my-posh init zsh` with the repo config. A `precmd` hook exports `MBC_JOBS` when jobs exist.
+- A setting in `install.conf` may also turn the prompt off. See the [prompt study](../research/2026-12-26-prompt.md#open-questions-for-mark), Q3.
 - Only one machine's history was measured. Check the git aliases on the other machines before Mark removes oh-my-zsh.
 
 ### A clean machine
