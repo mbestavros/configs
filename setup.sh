@@ -28,7 +28,7 @@ state and the commands, then asks:
 "skip always" saves the step in SKIP_STEPS in install.conf.
 
 Steps:
-  shell                Make zsh the login shell.
+  shell                Make LOGIN_SHELL (default /bin/zsh) the login shell.
   configs              Copy the config fragments to MBC_DIR (default
                        ~/.config/mbconfigs) and add a marked block to each
                        dotfile that loads them. Run it again to update.
@@ -125,11 +125,11 @@ confirm() {
   fi
 }
 
-SSH_KEY="" SKIP_STEPS=""
+SSH_KEY="" SKIP_STEPS="" LOGIN_SHELL=""
 load_settings() {
   local settings
   settings=$(engine settings) || exit 1
-  eval "$(printf '%s\n' "$settings" | grep -E '^(SSH_KEY|SKIP_STEPS)=')"
+  eval "$(printf '%s\n' "$settings" | grep -E '^(SSH_KEY|SKIP_STEPS|LOGIN_SHELL)=')"
 }
 
 # ---Prerequisites---
@@ -241,41 +241,34 @@ login_shell() {
 check_shell() {
   local sh
   sh=$(login_shell)
-  case $sh in
-    */zsh) STATUS="zsh is the login shell" ;;
-    "") STATUS="cannot read the login shell"; return 1 ;;
-    *) STATUS="the login shell is $sh"; return 1 ;;
-  esac
+  if [ "$sh" = "$LOGIN_SHELL" ]; then STATUS="$LOGIN_SHELL is the login shell"
+  elif [ -z "$sh" ]; then STATUS="cannot read the login shell"; return 1
+  else STATUS="the login shell is $sh, not $LOGIN_SHELL"; return 1
+  fi
 }
-zsh_listed() { grep -qx "$1" "$SHELLS_FILE" 2>/dev/null; }
+shell_listed() { grep -qx "$1" "$SHELLS_FILE" 2>/dev/null; }
 plan_shell() {
-  local zsh
-  zsh=$(command -v zsh) || { note "zsh is not installed. Install it first."; return 0; }
-  zsh_listed "$zsh" || row "Will run" "sudo tee -a $SHELLS_FILE (adds $zsh)"
-  row "Will run" "chsh -s $zsh"
+  [ -x "$LOGIN_SHELL" ] || { note "$LOGIN_SHELL does not exist. Install it, or set LOGIN_SHELL."; return 0; }
+  shell_listed "$LOGIN_SHELL" || row "Will run" "sudo tee -a $SHELLS_FILE (adds $LOGIN_SHELL)"
+  row "Will run" "chsh -s $LOGIN_SHELL"
 }
 details_shell() {
-  local zsh
   row "Login shell" "$(login_shell)"
-  if zsh=$(command -v zsh); then
-    row "zsh" "$zsh"
-    if zsh_listed "$zsh"; then row "$SHELLS_FILE" "lists $zsh"
-    else row "$SHELLS_FILE" "does not list $zsh"
-    fi
-  else
-    row "zsh" "not installed"
+  row "LOGIN_SHELL" "$LOGIN_SHELL. Set it in install.conf to use another shell."
+  if [ ! -x "$LOGIN_SHELL" ]; then row "$LOGIN_SHELL" "does not exist"
+  elif shell_listed "$LOGIN_SHELL"; then row "$SHELLS_FILE" "lists $LOGIN_SHELL"
+  else row "$SHELLS_FILE" "does not list $LOGIN_SHELL"
   fi
 }
 apply_shell() {
-  local zsh
-  zsh=$(command -v zsh) || { warn "zsh is not installed. Install it, then run ./setup.sh shell."; return 1; }
-  if ! zsh_listed "$zsh"; then
-    row "Needs sudo" "printf '%s\\n' $zsh | sudo tee -a $SHELLS_FILE"
+  [ -x "$LOGIN_SHELL" ] || { warn "$LOGIN_SHELL does not exist. Install it, or set LOGIN_SHELL, then run ./setup.sh shell."; return 1; }
+  if ! shell_listed "$LOGIN_SHELL"; then
+    row "Needs sudo" "printf '%s\\n' $LOGIN_SHELL | sudo tee -a $SHELLS_FILE"
     ask "  Run this command with sudo?" n || return 2
-    printf '%s\n' "$zsh" | sudo tee -a "$SHELLS_FILE" >/dev/null || return 1
+    printf '%s\n' "$LOGIN_SHELL" | sudo tee -a "$SHELLS_FILE" >/dev/null || return 1
   fi
-  chsh -s "$zsh" || return 1
-  manual "Open a new terminal to use zsh as the login shell."
+  chsh -s "$LOGIN_SHELL" || return 1
+  manual "Open a new terminal to use $LOGIN_SHELL as the login shell."
 }
 
 # CONFIGS_RC: the exit code of a check that already ran.

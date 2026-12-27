@@ -25,7 +25,8 @@ setup() {
   mkdir -p "$HOME/.ssh" "$T/bin" "$T/state"
   printf '[user]\n\tname = Test User\n\temail = test@example.com\n' > "$HOME/.gitconfig"
   touch "$HOME/.ssh/id_ed25519" "$T/state/gh"
-  ZSH_PATH=$(command -v zsh || printf /bin/zsh)
+  # The default LOGIN_SHELL.
+  ZSH_PATH=/bin/zsh
   printf '%s\n' "$ZSH_PATH" > "$T/state/shell"
   printf '/bin/sh\n%s\n' "$ZSH_PATH" > "$T/shells"
   fake dscl 'printf "UserShell: %s\n" "$(cat "$S/shell")"'
@@ -230,7 +231,7 @@ test_guided_quit_and_details() {
 
 test_sudo_asks_a_second_time() {
   setup
-  need zsh || { teardown; return; }
+  [ -x /bin/zsh ] || { skip "/bin/zsh does not exist"; teardown; return; }
   printf '/bin/bash\n' > "$T/state/shell"
   printf '/bin/sh\n' > "$T/shells"
   printf 'y\nn\n' | setup_sh shell
@@ -242,6 +243,25 @@ test_sudo_asks_a_second_time() {
   check 'grep -qx "tee -a $T/shells" "$T/state/sudo.log"' "sudo did not run tee"
   check 'grep -qx "$ZSH_PATH" "$T/shells"' "zsh not added to the shells file"
   check '[ "$(cat "$T/state/shell")" = "$ZSH_PATH" ]' "shell not changed"
+  teardown
+}
+
+test_login_shell_setting() {
+  setup
+  [ -x /bin/zsh ] || { skip "/bin/zsh does not exist"; teardown; return; }
+  # A Homebrew zsh first on PATH must not become the login shell.
+  fake zsh 'exit 0'
+  printf '%s\n' "$T/bin/zsh" > "$T/state/shell"
+  check '! setup_sh doctor' "doctor exit 0 with another zsh as the login shell"
+  check 'grep -q "shell  *needs action: the login shell is $T/bin/zsh, not /bin/zsh" "$T/out"' "other zsh not found"
+  printf 'y\n' | setup_sh shell
+  check '[ "$(cat "$T/state/shell")" = /bin/zsh ]' "the shell step did not use /bin/zsh"
+  printf '%s\n' "$T/bin/zsh" >> "$T/shells"
+  printf 'y\n' | setup_sh shell --set LOGIN_SHELL="$T/bin/zsh"
+  check '[ "$(cat "$T/state/shell")" = "$T/bin/zsh" ]' "LOGIN_SHELL not used"
+  setup_sh shell --set LOGIN_SHELL="$T/none" </dev/null
+  check 'grep -q "$T/none does not exist" "$T/out"' "missing LOGIN_SHELL not reported"
+  check '! setup_sh doctor --set LOGIN_SHELL=zsh' "accepted a LOGIN_SHELL that is not a path"
   teardown
 }
 
