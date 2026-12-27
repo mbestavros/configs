@@ -257,6 +257,10 @@ test_tmux_block_and_user_settings_win() {
   tmux -S "$sock" source-file "$HOME/.tmux.conf"
   check 'tmux -S "$sock" show -gv "status-format[1]" | grep -q status-left' "tmux reload lost the status bar"
   check 'tmux -S "$sock" show -gv status-style | grep -q bg=colour235' "tmux status bar has no background"
+  cap=$(printf '\356\202\266')
+  check 'tmux -S "$sock" show -gv status-left | grep -q "$cap"' "tmux session tag has no rounded cap"
+  check 'tmux -S "$sock" show -gv window-status-current-format | grep -q "$cap"' "tmux current window has no rounded cap"
+  check '[ "$(tmux -S "$sock" display -p "#{w:#{E:window-status-current-format}}")" = "$(tmux -S "$sock" display -p "#{w:#{E:window-status-format}}")" ]' "tmux current and other windows differ in width"
   check 'tmux -S "$sock" list-keys -T prefix R | grep -q "$HOME/.tmux.conf"' "reload key does not use TMUX_CONF"
   tmux -S "$sock" kill-server 2>/dev/null
   run_uninstall
