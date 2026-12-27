@@ -5,7 +5,7 @@ Context: [0004](0004-guided-setup.md), the guided setup.
 
 ## Problem
 
-On a new Mac, the tools that the configs expect must be installed by hand: tmux, the zsh plugins, Ghostty, Zed, and others. Nothing records the full list. `install.sh` reports only the missing zsh plugins.
+On a new Mac, the tools that the configs expect must be installed by hand: tmux, the zsh plugins, Ghostty, Zed, and others. Nothing records the full list. The configs install reports only the missing zsh plugins.
 
 ## Goals
 
@@ -26,7 +26,7 @@ Draft:
 - A per-machine file, `~/.Brewfile.local`, for extra packages. The check uses both files.
 - The `packages` step of `setup.sh` ([0004](0004-guided-setup.md)) runs `brew bundle check` and lists the missing packages. Doctor shows the same list.
 - After Mark says yes, the step runs `brew bundle install`. Installs are slow, need a network, and can ask for a password, so the step shows the full list first.
-- `install.sh` does not install packages.
+- The `configs` step does not install packages.
 
 ### Packages on the headless Mac
 
@@ -45,7 +45,7 @@ Measured on 2026-12-26 with `brew leaves --installed-on-request` and `brew list 
 
 ## Alternatives
 
-- Install the packages from `install.sh`. This makes a dry run slow and can change many apps with no question.
+- Install the packages from the `configs` step. This makes a dry run slow and can change many apps with no question.
 - A plain list of package names in the README. There is no check, so it gets out of date.
 
 ## Plan
@@ -58,7 +58,7 @@ Measured on 2026-12-26 with `brew leaves --installed-on-request` and `brew list 
 ## Open questions
 
 - Q1: Which packages are shared, and which are for one machine? Recommendation: the two "Shared" groups in the table above. Put the other groups in `~/.Brewfile.local` on the machines that need them. Check the other Macs first (Plan step 1).
-- Q2: On macOS, should the Brewfile check replace the zsh plugin check of `install.sh`? Options: A, keep both, so macOS shows the plugins in two lists; B, skip the plugin check when the Brewfile check runs. Recommendation: A. The plugin check also works on Linux, and two lists cost little.
+- Q2: On macOS, should the Brewfile check replace the zsh plugin check of the `configs` step? Options: A, keep both, so macOS shows the plugins in two lists; B, skip the plugin check when the Brewfile check runs. Recommendation: A. The plugin check also works on Linux, and two lists cost little.
 - Q3: Should the `update` function in `zsh/os/darwin.zsh` also run `brew bundle install`? Options: A, yes, so new Brewfile entries install on the next update; B, no, `update` only upgrades, and the setup installs. Recommendation: B. It keeps each install behind a question from the setup.
 - Q4: How does a machine skip a shared package? Options: A, the Homebrew skip variables (`HOMEBREW_BUNDLE_BREW_SKIP`, `HOMEBREW_BUNDLE_CASK_SKIP`) in `~/.zshrc.local`; B, the setup asks which Brewfile groups to use and saves them in `install.conf`. The Brewfile reads them from an environment variable. Recommendation: B, because Mark chooses groups once, and the choice is saved. Not tested: if `brew bundle check` reads the skip variables of A.
 
