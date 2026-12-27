@@ -1,7 +1,8 @@
 # 0003: Install packages from a Brewfile
 
 Status: proposed (2026-12-26). Read when: you change the package list, the `packages` step of the setup, or set up a new Mac.
-Context: [0004](0004-guided-setup.md), the guided setup.
+Context: the guided setup in the repo [README.md](../../README.md) and [decisions.md](../decisions.md#setup).
+History: [0004](../archive/proposals/0004-guided-setup.md).
 
 ## Problem
 
@@ -24,9 +25,11 @@ Draft:
 
 - A `Brewfile` at the repo root, grouped by purpose: shell, editors, terminal, apps.
 - A per-machine file, `~/.Brewfile.local`, for extra packages. The check uses both files.
-- The `packages` step of `setup.sh` ([0004](0004-guided-setup.md)) runs `brew bundle check` and lists the missing packages. Doctor shows the same list.
+- `setup.sh` gets a `packages` step, first in the step order. It has the same four functions as the other steps (`check_`, `plan_`, `details_`, `apply_`; see AGENTS.md).
+- Check: a package manager exists, and `brew bundle check` finds no missing package. Doctor shows the same list.
 - After Mark says yes, the step runs `brew bundle install`. Installs are slow, need a network, and can ask for a password, so the step shows the full list first.
 - The `configs` step does not install packages.
+- On Linux, the step shows the install command only. It does not install (decision of 2026-12-26 in [decisions.md](../decisions.md#setup)).
 
 ### Packages on the headless Mac
 
@@ -51,9 +54,9 @@ Measured on 2026-12-26 with `brew leaves --installed-on-request` and `brew list 
 ## Plan
 
 1. [ ] Run `brew bundle dump` on each Mac. Build the Brewfile from the shared groups. Review the list with Mark. Files: `Brewfile`. Documents: README.md (Layout table).
-2. [ ] Add the `packages` step to `setup.sh` (0004 phase 3). Files: `setup.sh`. Done when: doctor lists a missing package, and setup runs `brew bundle install` only after a yes.
+2. [ ] Add the `packages` step to `setup.sh`, first in `STEPS`. Files: `setup.sh`. Done when: doctor lists a missing package, and setup runs `brew bundle install` only after a yes.
 3. [ ] Tests: a fake `brew` on `PATH`. Command: `tests/setup_test.sh`.
-4. [ ] Documents: README.md (New machine section), install.conf.example (the group setting, if Q4 is A).
+4. [ ] Documents: README.md (the New machine table), install.conf.example (the group setting, if Q4 is A).
 
 ## Open questions
 
@@ -64,4 +67,5 @@ Measured on 2026-12-26 with `brew leaves --installed-on-request` and `brew list 
 
 ## Decisions
 
+- 2026-12-26: The `packages` step moves here from 0004 phase 3. (Mark)
 - 2026-12-26: Proposed.

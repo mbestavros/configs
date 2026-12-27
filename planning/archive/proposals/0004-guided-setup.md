@@ -1,8 +1,10 @@
+> Archived 2026-12-26. Not current. Current design: the repo [README.md](../../../README.md) and [decisions.md](../../decisions.md).
+
 # 0004: Add a guided setup for new machines
 
-Status: in-progress (2026-12-26). Read when: you build or change `setup.sh`, `lib/configs.sh`, the doctor check, the greeting status line, or how the setup reports state.
-Context: [overview.md](../overview.md).
-History: [0001](../archive/proposals/0001-install-status.md).
+Status: done (2026-12-26). Read when: you build or change `setup.sh`, `lib/configs.sh`, the doctor check, the greeting status line, or how the setup reports state.
+Context: [overview.md](../../overview.md).
+History: [0001](0001-install-status.md).
 
 ## Problem
 
@@ -13,7 +15,7 @@ It is also hard to tell if a machine is up to date with the repo. On 2026-12-26,
 ## Goals
 
 - `./setup.sh` is the only entry point. It guides Mark through each core tool, in order, on a new machine.
-- Each step follows the control rules in [overview.md](../overview.md#mark-keeps-control).
+- Each step follows the control rules in [overview.md](../../overview.md#mark-keeps-control).
 - A second run skips the steps that are done and the steps that Mark chose to skip.
 - `./setup.sh doctor` shows the state of each step and changes nothing. It exits 0 when all steps are done or skipped, and 1 when a step needs action.
 - Doctor shows the installed commit, each installed file that is out of date, and each dotfile block that would change.
@@ -24,7 +26,7 @@ It is also hard to tell if a machine is up to date with the repo. On 2026-12-26,
 
 - Keep `install.sh`. Setup replaces it. No wrapper stays. (Mark)
 - Fetch from the remote. Doctor compares with the remote branch from the last `git fetch`.
-- Choose the package list. [0003](0003-brewfile.md) owns the list and the check.
+- Choose the package list. [0003](../../proposals/0003-brewfile.md) owns the list and the check.
 - `--yes` for the steps that need Mark's input (`shell`, `git`, `ssh`, `github`). They ask for a password, a name, or a login. `--yes` works only with `configs` and `uninstall`.
 
 ## Design
@@ -88,7 +90,7 @@ Each step has two functions. `check_<step>` reads state only and prints one stat
 
 | Step | Check | Apply, after Mark says yes |
 |---|---|---|
-| `packages` (phase 3) | A package manager exists. No package from the list is missing. | Added in phase 3, from [0003](0003-brewfile.md). |
+| `packages` | Moved to [0003](../../proposals/0003-brewfile.md). | |
 | `shell` | The login shell is zsh (`dscl` on macOS, `getent passwd` on Linux). | Run `chsh -s "$(command -v zsh)"`. |
 | `configs` | `lib/configs.sh check` exits 0. | Show the plan from `lib/configs.sh install --dry-run`. Run `lib/configs.sh install`. |
 | `git` | `user.name` and `user.email` are set in the global config. | Ask for the values. Write them with `git config --global`, outside the mbconfigs block. |
@@ -203,10 +205,6 @@ The marked blocks and generated files name `setup.sh` in place of `install.sh`. 
 2. [x] Tests: each answer (`y`, `n`, `s`, `d`, `q`), a step that is done, a second run, and a `sudo` prompt. Command: `tests/setup_test.sh`.
 3. [x] Documents: README.md (a "New machine" section first), AGENTS.md (the rule that `setup.sh` asks before each change), install.conf.example (`SKIP_STEPS`).
 
-### Phase 3: packages (proposed)
-
-1. [ ] Add the `packages` step from [0003](0003-brewfile.md). Waits for Mark to accept 0003.
-
 ## Open questions
 
 None.
@@ -216,6 +214,7 @@ None.
 - 2026-12-26: The greeting shows only the commit check. Add a saved doctor result later if the check does not find enough. (Mark, Q2)
 - 2026-12-26: The core steps are `packages`, `shell`, `configs`, `git`, `ssh`, and `github`. Add each other tool (macOS settings, `uv`, `node`, the Claude Code login, Tailscale) later as its own step. (Mark, Q3)
 - 2026-12-26: All steps run on macOS and Linux. On Linux, the `packages` step shows the install command only. (Mark, Q4)
+- 2026-12-26: Move phase 3 (the `packages` step) to 0003. Archive 0004. (Mark)
 - 2026-12-26: Phases 1 and 2 accepted. (Mark)
 - 2026-12-26: `setup.sh` is the only entry point. Remove `install.sh` with no wrapper. Its code moves to `lib/configs.sh`, which setup runs as a separate process. Doctor replaces `--dry-run`. (Mark, Q1)
 - 2026-12-26: The goal is a tool that Mark clones once on a new machine. He runs the setup script, and it guides him through each core tool. It has a light touch and leaves final control to Mark. (Mark)

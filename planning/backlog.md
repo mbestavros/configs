@@ -14,5 +14,4 @@ None.
 
 ## Blocked
 
-- [0004](proposals/0004-guided-setup.md#phase-3-packages-proposed) phase 3:
-  waits for Mark to accept 0003.
+None.

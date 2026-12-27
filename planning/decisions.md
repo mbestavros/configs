@@ -14,8 +14,22 @@ propose an idea.
 - 2026-12-26: `setup.sh` is the only entry point. There is no `install.sh`.
   The config engine `lib/configs.sh` never asks a question; `setup.sh` runs
   it as a separate process and asks before each change. `--yes` skips the
-  question. The end of the input answers no
-  ([0004](proposals/0004-guided-setup.md)) (Mark).
+  question. The end of the input answers no (Mark).
+- 2026-12-26: The steps are `packages`, `shell`, `configs`, `git`, `ssh`,
+  and `github`. Add each other tool (macOS settings, `uv`, `node`, the
+  Claude Code login, Tailscale) later as its own step (Mark).
+- 2026-12-26: All steps run on macOS and Linux. On Linux, the `packages`
+  step shows the install command only (Mark).
+- 2026-12-26: Setup asks a second time before each `sudo` command. A no to
+  that question skips the step. `--yes` works only with `configs` and
+  `uninstall`.
+- 2026-12-26: The greeting shows only the commit check. It reads files and
+  starts no process. Add a saved doctor result later only if the check
+  does not find enough (Mark).
+- 2026-12-26: Mark clones the repo by hand. There is no `curl | bash`
+  install (Mark).
+
+History: [0004](archive/proposals/0004-guided-setup.md).
 
 ## Installer
 
@@ -42,4 +56,5 @@ Do not propose these again unless the reason no longer applies.
 |---|---|---|
 | True color in the tmux module | It broke font rendering in the iPad SSH client. Keep `screen-256color`. | 2026-12-26 |
 | Start tmux on SSH login | The iPad SSH client config already does this. | 2026-12-26 |
-| A separate `--status` flag (0001) | Merged into [0004](proposals/0004-guided-setup.md) as `setup.sh doctor`. | 2026-12-26 |
+| A separate `--status` flag (0001) | Merged into 0004 as `setup.sh doctor`. | 2026-12-26 |
+| A `curl \| bash` install | Mark clones the repo by hand. | 2026-12-26 |
