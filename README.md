@@ -98,7 +98,7 @@ The zsh module loads [oh-my-posh](https://ohmyposh.dev) with `zsh/oh-my-posh.jso
 
 ### Remove oh-my-zsh and powerlevel10k
 
-1. Check that you do not use the git aliases of oh-my-zsh: `grep -cE '^(: [0-9]+:0;)?g[a-z]{1,4}( |$)' ~/.zsh_history`. Look at the matches if the count is not 0.
+1. Check that you do not use the git aliases of oh-my-zsh: `grep -oE '^(: [0-9]+:0;)?g[a-z]{1,4}( |$)' ~/.zsh_history | sed -E 's/^: [0-9]+:0;//; s/ $//' | grep -vxE 'git|gh|grep|go|gpg|gcc|gem' | sort | uniq -c`. The command shows how often you used each short command that starts with `g`, but not the usual commands. If it shows nothing, you do not use the aliases.
 2. In `~/.zshrc`, delete the lines for oh-my-zsh (`export ZSH=`, `ZSH_THEME=`, `plugins=(...)`, `source $ZSH/oh-my-zsh.sh`) and for powerlevel10k (the instant prompt block and `source ~/.p10k.zsh`). Keep the mbconfigs block.
 3. Open a new shell and check the prompt and the keys.
 4. Delete `~/.oh-my-zsh` and `~/.p10k.zsh`.

@@ -19,9 +19,6 @@ waits for him.
    ([research](research/2026-12-26-provisioning.md#1-setup-on-this-mac)).
    Fix: compare only the commits that change installed paths, with no
    process in the greeting. A design is needed first.
-2. B2: The git alias check in the README, "Remove oh-my-zsh and
-   powerlevel10k", step 1, also counts `git`, `gh`, and `grep`. The count
-   is never 0. Found on 2026-12-27. Fix: leave out the real commands.
 
 ## Blocked
 
