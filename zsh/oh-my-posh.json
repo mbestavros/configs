@@ -11,16 +11,16 @@
         {
           "type": "os",
           "style": "diamond",
-          "foreground": "p:c232",
-          "background": "p:c7",
+          "foreground": "p:os_fg",
+          "background": "p:os_bg",
           "template": " {{ if .WSL }}WSL {{ end }}{{ .Icon }} ",
           "leading_diamond": ""
         },
         {
           "type": "path",
           "style": "powerline",
-          "foreground": "p:c254",
-          "background": "p:c4",
+          "foreground": "p:path_fg",
+          "background": "p:path_bg",
           "template": " {{ .Path }} ",
           "options": {
             "style": "powerlevel",
@@ -31,8 +31,8 @@
         {
           "type": "git",
           "style": "powerline",
-          "foreground": "p:c0",
-          "background": "p:c2",
+          "foreground": "p:text_on_color",
+          "background": "p:git_clean",
           "template": " \uf126 {{ .HEAD }}{{ if .BranchStatus }} {{ .BranchStatus }}{{ end }}{{ if .Staging.Changed }} {{ .Staging.String }}{{ end }}{{ if and .Staging.Changed .Working.Changed }} |{{ end }}{{ if .Working.Changed }} {{ .Working.String }}{{ end }}{{ if gt .StashCount 0 }} *{{ .StashCount }}{{ end }} ",
           "options": {
             "native_status": true,
@@ -40,7 +40,7 @@
           },
           "powerline_symbol": "\ue0bc",
           "background_templates": [
-            "{{ if or (.Working.Changed) (.Staging.Changed) }}p:c3{{ end }}"
+            "{{ if or (.Working.Changed) (.Staging.Changed) }}p:git_dirty{{ end }}"
           ]
         }
       ]
@@ -52,25 +52,25 @@
         {
           "type": "status",
           "style": "diamond",
-          "foreground": "p:c2",
-          "background": "p:c0",
+          "foreground": "p:ok",
+          "background": "p:segment_dark",
           "template": " {{ if .Error }}✘ {{ .Code }}{{ else }}✔{{ end }} ",
           "options": {
             "always_enabled": true
           },
           "leading_diamond": "\ue0ba",
           "background_templates": [
-            "{{ if .Error }}p:c1{{ end }}"
+            "{{ if .Error }}p:error{{ end }}"
           ],
           "foreground_templates": [
-            "{{ if .Error }}p:c3{{ end }}"
+            "{{ if .Error }}p:error_text{{ end }}"
           ]
         },
         {
           "type": "executiontime",
           "style": "powerline",
-          "foreground": "p:c0",
-          "background": "p:c3",
+          "foreground": "p:text_on_color",
+          "background": "p:slow",
           "template": " {{ .FormattedMs }} \uf252 ",
           "options": {
             "threshold": 3000,
@@ -82,8 +82,8 @@
         {
           "type": "text",
           "style": "powerline",
-          "foreground": "p:c6",
-          "background": "p:c0",
+          "foreground": "p:jobs",
+          "background": "p:segment_dark",
           "template": "{{ if gt .Jobs 0 }} \uf013 {{ .Jobs }} {{ end }}",
           "powerline_symbol": "\ue0ba",
           "invert_powerline": true
@@ -91,8 +91,8 @@
         {
           "type": "text",
           "style": "powerline",
-          "foreground": "p:c3",
-          "background": "p:c0",
+          "foreground": "p:direnv",
+          "background": "p:segment_dark",
           "template": "{{ if .Env.DIRENV_DIR }} direnv {{ end }}",
           "powerline_symbol": "\ue0ba",
           "invert_powerline": true
@@ -100,8 +100,8 @@
         {
           "type": "python",
           "style": "powerline",
-          "foreground": "p:c0",
-          "background": "p:c4",
+          "foreground": "p:text_on_color",
+          "background": "p:env_bg",
           "template": "{{ if .Venv }} \ue73c {{ .Venv }} {{ end }}",
           "options": {
             "display_mode": "environment",
@@ -114,8 +114,8 @@
         {
           "type": "nix-shell",
           "style": "powerline",
-          "foreground": "p:c0",
-          "background": "p:c4",
+          "foreground": "p:text_on_color",
+          "background": "p:env_bg",
           "template": "{{ if ne .Type \"unknown\" }} nix {{ .Type }} {{ end }}",
           "powerline_symbol": "\ue0ba",
           "invert_powerline": true
@@ -123,20 +123,20 @@
         {
           "type": "session",
           "style": "powerline",
-          "foreground": "p:c3",
-          "background": "p:c0",
+          "foreground": "p:host",
+          "background": "p:segment_dark",
           "template": "{{ if or .SSHSession .Root }} {{ .UserName }}@{{ .HostName }} {{ end }}",
           "powerline_symbol": "\ue0ba",
           "invert_powerline": true,
           "foreground_templates": [
-            "{{ if .Root }}p:c1{{ end }}"
+            "{{ if .Root }}p:error{{ end }}"
           ]
         },
         {
           "type": "time",
           "style": "diamond",
-          "foreground": "p:c0",
-          "background": "p:c7",
+          "foreground": "p:text_on_color",
+          "background": "p:time_bg",
           "template": " {{ .CurrentDate | date .Format }} \uf017 ",
           "options": {
             "time_format": "15:04:05"
@@ -144,7 +144,7 @@
           "trailing_diamond": ""
         }
       ],
-      "filler": "<p:c240,transparent>·</>"
+      "filler": "<p:filler,transparent>·</>"
     },
     {
       "type": "prompt",
@@ -154,9 +154,9 @@
         {
           "type": "text",
           "style": "plain",
-          "foreground": "p:c2",
+          "foreground": "p:ok",
           "foreground_templates": [
-            "{{ if gt .Code 0 }}p:c1{{ end }}"
+            "{{ if gt .Code 0 }}p:error{{ end }}"
           ],
           "template": "❯"
         }
@@ -164,20 +164,24 @@
     }
   ],
   "palette": {
-    "c0": "0",
-    "c1": "1",
-    "c2": "2",
-    "c3": "3",
-    "c4": "4",
-    "c6": "6",
-    "c7": "7",
-    "c232": "232",
-    "c254": "254",
-    "c234": "234",
-    "c236": "236",
-    "c238": "238",
-    "c240": "240",
-    "c244": "244"
+    "os_fg": "232",
+    "os_bg": "7",
+    "path_fg": "254",
+    "path_bg": "4",
+    "git_clean": "2",
+    "git_dirty": "3",
+    "ok": "2",
+    "error": "1",
+    "error_text": "3",
+    "slow": "3",
+    "jobs": "6",
+    "direnv": "3",
+    "env_bg": "4",
+    "host": "3",
+    "time_bg": "7",
+    "text_on_color": "0",
+    "segment_dark": "0",
+    "filler": "240"
   },
   "streaming": 100
 }

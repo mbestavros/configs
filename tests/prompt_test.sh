@@ -67,6 +67,20 @@ test_repo_config_renders() {
   teardown
 }
 
+test_palette_names_are_used_and_defined() {
+  setup
+  need "$PY" || { teardown; return; }
+  "$PY" -I -c '
+import json, re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+palette = set(json.loads(text)["palette"])
+used = set(re.findall(r"p:([A-Za-z0-9_]+)", text))
+print("unused: %s; undefined: %s" % (sorted(palette - used), sorted(used - palette)))
+' "$T/repo/$CONFIG" >"$T/out" 2>&1
+  check 'grep -qx "unused: \[\]; undefined: \[\]" "$T/out"' "a palette name is unused or undefined"
+  teardown
+}
+
 test_preview_of_a_file() {
   setup
   need "$PY" oh-my-posh || { teardown; return; }

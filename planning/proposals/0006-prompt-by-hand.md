@@ -1,7 +1,7 @@
 # 0006: Make the oh-my-posh config the source of the prompt
 
 Status: in-progress (2026-12-28). Read when: you add an oh-my-posh feature to the prompt, or you change `tools/prompt.py`.
-Context: [prompt review](../reviews/2026-12-27-prompt.md), P4 to P6 and Q1. Research: [2026-12-26-prompt.md](../research/2026-12-26-prompt.md), sections 6, 8, and 9. History: [0005](../archive/proposals/0005-prompt-tool.md).
+Context: the prompt review, P4 to P6 and Q1. Research: [2026-12-26-prompt.md](../research/2026-12-26-prompt.md), sections 6, 8, and 9. History: [0005](../archive/proposals/0005-prompt-tool.md), [prompt review](../archive/reviews/2026-12-27-prompt.md).
 
 ## Problem
 
@@ -76,9 +76,9 @@ One commit each, in `zsh/oh-my-posh.json` only. Each commit adds a test that the
 1. [ ] F1 `shell_integration`. Also check for double marks in Ghostty with its own integration. If the marks double, stop and find a fix before the commit.
 2. [ ] F4 `min_width` on the time and session segments. Mark gives the width (`oh-my-posh get width` in the iPad SSH client).
 
-### Phase 3: review items (accepted)
+### Phase 3: review items (done)
 
-1. [ ] P4: name the palette colors by use, in `zsh/oh-my-posh.json`. Remove the names that no segment uses. The rendered prompt stays byte-identical.
+1. [x] P4: name the palette colors by use, in `zsh/oh-my-posh.json`. Remove the names that no segment uses. The rendered prompt stays byte-identical.
 
 ## Decisions
 
