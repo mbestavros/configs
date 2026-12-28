@@ -164,6 +164,15 @@ test_prompt_shows_the_job_count() {
   teardown
 }
 
+test_back_at_the_first_question_stays() {
+  setup
+  need "$PY" oh-my-posh || { teardown; return; }
+  printf '2\nb\n' | tool
+  check 'grep -q "This is the first question" "$T/out"' "no message for b at the first question"
+  check '[ "$(grep -c "== Prompt style ==" "$T/out")" = 2 ]' "the first question did not show again"
+  teardown
+}
+
 test_set_writes_both_files() {
   setup
   need "$PY" || { teardown; return; }

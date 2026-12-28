@@ -520,8 +520,11 @@ def wizard(c):
         if cond and not cond(c):
             i += 1
             continue
-        if ask(key, title, options, c) == "back" and asked:
-            i = asked.pop()
+        if ask(key, title, options, c) == "back":
+            if asked:
+                i = asked.pop()
+            else:
+                print("This is the first question.")
             continue
         asked.append(i)
         i += 1
