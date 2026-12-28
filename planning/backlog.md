@@ -11,9 +11,9 @@ waits for him.
   git aliases in its shell history first. The steps are in the repo README,
   "Remove oh-my-zsh and powerlevel10k". Done on the headless Mac on
   2026-12-27.
-- Answer [Q1](reviews/2026-12-27-prompt.md#p5-hand-added-oh-my-posh-features-fail-ci-q1)
-  of the prompt review: how hand-written oh-my-posh settings fit with the
-  tool. A proposal for Q1 and the unused oh-my-posh features comes first.
+- Review [0006](proposals/0006-prompt-extras.md#open-questions) and answer
+  Q1 to Q3: how hand-written oh-my-posh settings fit with the tool (Q1 of
+  the prompt review), and which unused oh-my-posh features to add.
 
 ## Ready
 
@@ -26,5 +26,5 @@ waits for him.
 ## Blocked
 
 - [P4](reviews/2026-12-27-prompt.md#p4-the-palette-maps-each-name-to-itself) and
-  [P6](reviews/2026-12-27-prompt.md#p6-build-repeats-the-style-logic-six-times): wait for Q1.
+  [P6](reviews/2026-12-27-prompt.md#p6-build-repeats-the-style-logic-six-times): wait for 0006 Q1.
   Option C removes the code that they change.
