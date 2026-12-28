@@ -390,6 +390,8 @@ test_tmux_block_and_user_settings_win() {
   check 'tmux -S "$sock" display -p "#{E:status-format[1]}" | grep -q "range=user|mbc-position"' "tmux status bar is not on the second line"
   check 'tmux -S "$sock" list-keys -T root MouseDown1Status | grep -q "set-option -Fg status-position"' "tmux status bar has no position button"
   check 'tmux -S "$sock" list-keys -T root MouseDown1Status | grep -q "switch-client -t ="' "tmux window click does not select the window"
+  check '! tmux -S "$sock" list-keys -T root | grep -q WheelUpStatus' "tmux scroll up over the status area switches windows"
+  check '! tmux -S "$sock" list-keys -T root | grep -q WheelDownStatus' "tmux scroll down over the status area switches windows"
   tmux -S "$sock" set -g status-position top
   check 'tmux -S "$sock" display -p "#{E:status-format[0]}" | grep -q "range=user|mbc-position"' "tmux status bar is not on the first line at the top"
   check '[ "$(tmux -S "$sock" display -p "#{E:status-format[1]}")" = "#[fill=terminal]" ]' "tmux spacer line is not next to the panes at the top"

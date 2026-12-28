@@ -94,6 +94,9 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
 - 2026-12-28: tmux sends focus events to programs, for Claude Code focus
   tracking and vim. Images (`allow-passthrough`) and Shift+Enter
   (`extended-keys`) are not on for now (Mark).
+- 2026-12-28: A scroll over the status area does not switch windows. iPad
+  touch scrolling switched windows when it reported wheel events on the
+  status rows. A click on a window name still selects it (Mark).
 
 ## CI
 
