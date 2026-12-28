@@ -192,8 +192,9 @@ def segments(c):
         {"type": "git", "fg": "p:c0", "bg": "p:c2",
          "background_templates": ["{{ if or (.Working.Changed) (.Staging.Changed) }}p:c3{{ end }}"],
          "template": word("on") + ic("branch") + "{{ .HEAD }}{{ if .BranchStatus }} {{ .BranchStatus }}{{ end }}"
-                     "{{ if .Staging.Changed }} +{{ .Staging.String }}{{ end }}"
-                     "{{ if .Working.Changed }} !{{ .Working.String }}{{ end }}"
+                     "{{ if .Staging.Changed }} {{ .Staging.String }}{{ end }}"
+                     "{{ if and .Staging.Changed .Working.Changed }} |{{ end }}"
+                     "{{ if .Working.Changed }} {{ .Working.String }}{{ end }}"
                      "{{ if gt .StashCount 0 }} *{{ .StashCount }}{{ end }}",
          "options": {"native_status": True, "branch_icon": "",
                      **({} if nerd else {"branch_identical_icon": "=", "branch_ahead_icon": "^" if ascii_ else "\u2191",

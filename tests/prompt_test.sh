@@ -141,6 +141,20 @@ print("%d configs, %d bad renders" % (len(sample), bad))
   teardown
 }
 
+test_git_segment_has_one_mark_for_each_change() {
+  setup
+  need "$PY" git oh-my-posh || { teardown; return; }
+  mkdir "$T/r"
+  (cd "$T/r" && git init -q && echo a >a && echo b >b && git add a b &&
+    git -c user.name=t -c user.email=t@t commit -qm i &&
+    echo x >>a && git add a && echo y >>b && echo u >u)
+  oh-my-posh print primary -c "$T/repo/$CONFIG" --shell zsh --pwd "$T/r" 2>&1 |
+    sed 's/\x1b\[[0-9;]*m//g; s/%[{}]//g' >"$T/out"
+  check 'grep -q "~1 | ?1 ~1" "$T/out"' "the git segment does not show staged | working"
+  check '! grep -q -e "+~" -e "!?" "$T/out"' "the git segment shows two marks for one change"
+  teardown
+}
+
 test_set_writes_both_files() {
   setup
   need "$PY" || { teardown; return; }
