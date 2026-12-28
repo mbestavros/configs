@@ -46,6 +46,7 @@
     {
       "type": "prompt",
       "alignment": "right",
+      "overflow": "break",
       "segments": [
         {
           "type": "status",

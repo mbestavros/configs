@@ -114,6 +114,21 @@ print("marks: %s; base: %s; rest equal: %s" % (marks.get("shell_integration"), b
   teardown
 }
 
+# When the left and right parts do not fit on one line, the right part goes
+# to a line of its own. The terminal does not wrap the line.
+test_right_part_breaks_when_the_line_does_not_fit() {
+  setup
+  need "$PY" oh-my-posh || { teardown; return; }
+  oh-my-posh print primary -c "$T/repo/$CONFIG" --shell zsh --pwd / -w 28 --status 1 \
+    --execution-time 65000 --job-count 2 >"$T/out" 2>&1
+  max=$("$PY" -I -c '
+import re, sys
+text = re.sub(r"\x1b\[[0-9;]*m|%[{}]", "", open(sys.argv[1], encoding="utf-8").read())
+print(max(len(line) for line in text.split("\n")))' "$T/out")
+  check '[ "$max" -le 28 ]' "a prompt line is $max columns at width 28"
+  teardown
+}
+
 test_preview_of_a_file() {
   setup
   need "$PY" oh-my-posh || { teardown; return; }

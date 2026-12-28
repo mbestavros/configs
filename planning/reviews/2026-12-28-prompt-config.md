@@ -48,7 +48,8 @@ script, and the Python 3.9 rule and its CI step go away.
 
 | ID | Problem | Severity | Evidence | State |
 |---|---|---|---|---|
-| C1 | The first prompt line wraps when it does not fit | Medium | Tested | Open |
+| C1 | The first prompt line wraps when it does not fit | Medium | Tested | Fixed |
+| C5 | A long path is wider than a narrow terminal | Low | Tested | Open, Q2 |
 | C2 | Six keys have no effect | Low | Tested | Fixed |
 | C3 | The tool copies `oh-my-posh print preview` | Low | Tested | Open, Q1 |
 | C4 | The theme gallery is 60% of the tool | Low | Measured | Open, Q1 |
@@ -75,8 +76,12 @@ line, hide removes it."
 | `break` | 47, 62, 2 (right side on a line of its own) | 125, 2 |
 
 Fix: add `"overflow": "break"` to the right block. The status and the
-command time then stay visible on a narrow terminal. Add a test at width
-62 with `--execution-time 65000`: no line is longer than 62.
+command time then stay visible on a narrow terminal. Add a test: at
+width 28 in `/`, after a failed 65 s command with 2 jobs, no line is
+longer than 28. The config with no `overflow` gives 36.
+
+This does not help when the left part alone is wider than the terminal,
+for example a deep path at width 62. See C5.
 
 ### C2: Six keys have no effect
 
@@ -137,6 +142,28 @@ Q1 for Mark: what should `./setup.sh prompt` keep?
 
 Each option keeps the session ID rule of the old P1 and P13 fixes, so
 that previews do not write a cache file each time.
+
+### C5: A long path is wider than a narrow terminal
+
+Found while C1 was fixed. The path segment has `max_width: 80` (the
+`powerlevel` style shortens the path to this width). At width 62, a path
+of 50 or more characters makes the left part wider than the terminal,
+and the line wraps. `overflow` moves only the right block.
+
+**Tested** with a path of 76 characters at width 62:
+
+| `max_width` | Width 62 | Width 125 |
+|---|---|---|
+| 80 (now) | Wraps (124 columns) | Full path |
+| 40 | Fits; the right part breaks to its own line | Path shortened |
+| `{{ .TerminalWidth }}` or a template with it | Fits | Path shortened to the minimum: `.TerminalWidth` is 0 in this option |
+
+So the path cannot follow the terminal width. A fixed value trades a
+shorter path on a wide terminal for no wrap on a narrow one.
+
+Q2 for Mark: keep 80 (a rare wrap on the iPad at half width), or set 40
+(longer paths are shortened everywhere)? `mapped_locations` (see below)
+also makes known paths shorter.
 
 ## Not defects: features to consider
 
