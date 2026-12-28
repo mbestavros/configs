@@ -22,16 +22,14 @@ waits for him.
    ([research](research/2026-12-26-provisioning.md#1-setup-on-this-mac)).
    Fix: compare only the commits that change installed paths, with no
    process in the greeting. A design is needed first.
-2. [P7](reviews/2026-12-27-prompt.md#p7-no-test-covers-the-answer-combinations-or-the-previews):
-   test a sample of the answer combinations and the previews.
-3. [P3](reviews/2026-12-27-prompt.md#p3-the-git-segment-shows--1-1): remove the double git marks.
+2. [P3](reviews/2026-12-27-prompt.md#p3-the-git-segment-shows--1-1): remove the double git marks.
    Use fix (a).
-4. [P2](reviews/2026-12-27-prompt.md#p2-the-mbc_jobs-hook-copies-the-built-in-jobs): use `.Jobs`
+3. [P2](reviews/2026-12-27-prompt.md#p2-the-mbc_jobs-hook-copies-the-built-in-jobs): use `.Jobs`
    and remove the `MBC_JOBS` hook.
-5. [P8](reviews/2026-12-27-prompt.md#p8-b-at-the-first-wizard-question-goes-forward) to
+4. [P8](reviews/2026-12-27-prompt.md#p8-b-at-the-first-wizard-question-goes-forward) to
    [P13](reviews/2026-12-27-prompt.md#p13-the-theme-cache-checks-only-the-theme-names): small tool
    fixes, one commit each. Use fix (a) for P12.
-6. [P14](reviews/2026-12-27-prompt.md#p14-async-may-replace-the-beta-streaming): research `async`
+5. [P14](reviews/2026-12-27-prompt.md#p14-async-may-replace-the-beta-streaming): research `async`
    and the oh-my-posh session cache files.
 
 ## Blocked

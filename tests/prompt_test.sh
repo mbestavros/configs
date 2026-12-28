@@ -101,6 +101,46 @@ test_preview_ignores_the_session_of_the_shell() {
   teardown
 }
 
+# Each value of each answer at least once, and a fixed random sample. Each
+# config renders with no error, with status 0 and 1, on the left and right.
+test_answer_combinations_render() {
+  setup
+  need "$PY" oh-my-posh || { teardown; return; }
+  py '
+import json, os, random, subprocess
+os.makedirs(prompt.CACHE, exist_ok=True)
+rnd = random.Random(5)
+def any_answers():
+    return {k: rnd.choice(o)[1] for k, _, o, _ in prompt.QUESTIONS}
+sample = [any_answers() for _ in range(100)]
+for key, _, options, cond in prompt.QUESTIONS:
+    for _, value in options:
+        c = any_answers()
+        while cond and not cond(c):
+            c = any_answers()
+        sample.append(dict(c, **{key: value}))
+bad = 0
+for i, c in enumerate(sample):
+    path = "%s/c%d.json" % (prompt.CACHE, i)
+    with open(path, "w") as f:
+        f.write(prompt.dumps(prompt.build(c)))
+    for kind in ("primary", "right"):
+        for status in ("0", "1"):
+            r = subprocess.run(["oh-my-posh", "print", kind, "-c", path, "--shell", "zsh",
+                                "--status", status, "--pwd", prompt.CWD], env=prompt.ENV,
+                               capture_output=True, text=True)
+            out = r.stdout + r.stderr
+            if r.returncode or (kind == "primary" and not r.stdout.strip()) or any(
+                    e in out for e in ("<no value>", "can'"'"'t evaluate", "unable")):
+                bad += 1
+                if bad <= 3:
+                    print("bad render: %s %s %s\n%s" % (kind, status, json.dumps(c), out))
+print("%d configs, %d bad renders" % (len(sample), bad))
+' >"$T/out" 2>&1
+  check 'grep -q " 0 bad renders" "$T/out"' "a combination of answers does not render"
+  teardown
+}
+
 test_set_writes_both_files() {
   setup
   need "$PY" || { teardown; return; }
