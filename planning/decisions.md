@@ -70,6 +70,9 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
   and the bundled themes, and writes nothing. There is no wizard. Doctor
   and the install warn when oh-my-posh cannot read the config (Mark,
   [0006](archive/proposals/0006-prompt-by-hand.md) Q1).
+- 2026-12-28: Doctor and the install warn when oh-my-posh is older than
+  `OMP_MIN_VERSION` (33.6.1, the version that the prompt was tested with).
+  An older oh-my-posh ignores keys that it does not know (Mark).
 - 2026-12-28: The prompt adds OSC 133 marks only in a shell with no Ghostty
   zsh integration. That integration adds its own marks, and they would
   double (Mark, [0006](archive/proposals/0006-prompt-by-hand.md) F1).

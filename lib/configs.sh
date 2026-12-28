@@ -11,6 +11,9 @@ BEGIN_MARK='>>> mbconfigs >>>'
 END_MARK='<<< mbconfigs <<<'
 STAMP=$(date +%Y%m%d-%H%M%S)
 KNOWN_MODULES="zsh git vim tmux ssh ssh-agent ghostty zed vscode skills"
+# The oldest oh-my-posh that the prompt config was tested with. An older one
+# ignores the keys that it does not know, with no error.
+OMP_MIN_VERSION=33.6.1
 CONF_KEYS="MBC_DIR MODULES BREW_GROUPS LOGIN_SHELL GREETING PROMPT_THEME GIT_SSH_PUSH SSH_KEY SSH_AGENT_SOCK SSH_AGENT_ONLY_REMOTE ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS SKILL_DIRS SKIP_STEPS"
 PATH_KEYS="MBC_DIR LOGIN_SHELL SSH_KEY SSH_AGENT_SOCK ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS"
 
@@ -587,12 +590,24 @@ prompt_report() {
     row "Missing" "oh-my-posh"
     row "Install with" "$cmd"
     note "New shells load it after you install it. Set PROMPT_THEME=none to turn it off."
-  elif omp_reads "$REPO_DIR/zsh/oh-my-posh.json" && omp_reads "$REPO_DIR/zsh/oh-my-posh.marks.json"; then
-    row "Installed" "oh-my-posh"
   else
-    row "Installed" "oh-my-posh, but it cannot read the prompt config"
+    row "Installed" "oh-my-posh $(oh-my-posh version 2>/dev/null)"
     prompt_config_check
   fi
+}
+
+# version_ge A B: version A (such as 33.6.1) is B or newer.
+version_ge() {
+  local a=$1 b=$2 x y
+  while [ -n "$a$b" ]; do
+    x=${a%%.*} y=${b%%.*}
+    case $a in *.*) a=${a#*.} ;; *) a="" ;; esac
+    case $b in *.*) b=${b#*.} ;; *) b="" ;; esac
+    x=${x%%[!0-9]*} y=${y%%[!0-9]*}
+    [ "${x:-0}" -gt "${y:-0}" ] && return 0
+    [ "${x:-0}" -lt "${y:-0}" ] && return 1
+  done
+  return 0
 }
 
 # omp_reads FILE: oh-my-posh can read FILE. For a file that it cannot parse,
@@ -607,10 +622,16 @@ omp_reads() {
   case $out in *"CONFIG PARSE ERROR"*) return 1 ;; esac
 }
 
-# prompt_config_check: warn when oh-my-posh cannot read a prompt config.
+# prompt_config_check: warn when oh-my-posh is too old, or cannot read a
+# prompt config.
 prompt_config_check() {
-  local f
+  local f v
   in_list zsh "$ACTIVE" && [ "$PROMPT_THEME" = oh-my-posh ] && command -v oh-my-posh >/dev/null || return 0
+  v=$(oh-my-posh version 2>/dev/null)
+  v=${v#v}
+  if [ -n "$v" ] && ! version_ge "$v" "$OMP_MIN_VERSION"; then
+    warn "oh-my-posh $v is older than $OMP_MIN_VERSION, the version that the prompt was tested with. Parts of the prompt may not show. Upgrade oh-my-posh."
+  fi
   for f in zsh/oh-my-posh.json zsh/oh-my-posh.marks.json; do
     omp_reads "$REPO_DIR/$f" ||
       warn "oh-my-posh $(oh-my-posh version 2>/dev/null) cannot read $f. Fix the file, or upgrade oh-my-posh. Run: oh-my-posh config export -c $f"

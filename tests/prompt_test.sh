@@ -192,6 +192,27 @@ PATHS
   teardown
 }
 
+# Doctor warns when oh-my-posh is older than OMP_MIN_VERSION. A fake
+# oh-my-posh gives the version and runs the real one for the rest.
+test_doctor_warns_about_an_old_oh_my_posh() {
+  setup
+  need oh-my-posh || { teardown; return; }
+  min=$(sed -n 's/^OMP_MIN_VERSION=//p' "$T/repo/lib/configs.sh")
+  check '[ -n "$min" ]' "no OMP_MIN_VERSION in lib/configs.sh"
+  mkdir "$T/bin"
+  real=$(command -v oh-my-posh)
+  for v in 28.10.0 "${min%.*}.0" "$min" 33.10.0 40.0.0; do
+    printf '#!/bin/sh\ncase $1 in version) echo %s ;; *) exec "%s" "$@" ;; esac\n' "$v" "$real" >"$T/bin/oh-my-posh"
+    chmod +x "$T/bin/oh-my-posh"
+    PATH="$T/bin:$PATH" ${MBC_TEST_BASH:-bash} "$T/repo/lib/configs.sh" check --modules zsh >"$T/out.$v" 2>&1
+  done
+  cat "$T"/out.* >"$T/out"
+  check 'grep -q "oh-my-posh 28.10.0 is older than $min" "$T/out.28.10.0"' "no warning for 28.10.0"
+  check 'grep -q "is older than" "$T/out.${min%.*}.0" || [ "$min" = "${min%.*}.0" ]' "no warning for ${min%.*}.0"
+  check '! grep -q "is older than" "$T/out.$min" "$T/out.33.10.0" "$T/out.40.0.0"' "a warning for a new oh-my-posh"
+  teardown
+}
+
 # The two path segments differ only in their width keys.
 test_path_segments_differ_only_in_width() {
   setup

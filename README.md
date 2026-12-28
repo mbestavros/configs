@@ -102,6 +102,7 @@ exec zsh                       # load it in this shell
 ```
 
 - `./setup.sh prompt` needs oh-my-posh. It uses `oh-my-posh print preview`. Its menu can preview another file, show the themes that come with oh-my-posh, and start a test shell with a config. With no input, it shows the preview and stops.
+- The install and doctor warn when oh-my-posh is older than the version that the prompt was tested with (`OMP_MIN_VERSION` in `lib/configs.sh`). An older oh-my-posh ignores the keys that it does not know, with no error.
 - The install and doctor warn when oh-my-posh cannot read `zsh/oh-my-posh.json`. oh-my-posh then shows its default prompt with `CONFIG PARSE ERROR`.
 - Keep the Nerd Font glyphs as `\uXXXX` escapes in the JSON, so that no editor drops them.
 - In `~/source`, the path shows `src`, then the owner folder, then the rest: `mb/configs` for `~/source/mbestavros/configs`. To give an owner a short name, add a key like the `mbestavros` key to `mapped_locations` in both path segments.
