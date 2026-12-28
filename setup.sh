@@ -47,10 +47,10 @@ Commands:
                        what an install with other settings would change.
   uninstall            Remove the marked blocks and the skill links. Show the
                        changes, then ask.
-  prompt               Change the zsh prompt. Edit the choices in
-                       zsh/oh-my-posh.answers.json with previews, then build
-                       zsh/oh-my-posh.json. Show the diff, then ask. It changes
-                       only the repo. Needs python3 and oh-my-posh.
+  prompt               Preview the zsh prompt, zsh/oh-my-posh.json, and the
+                       themes that come with oh-my-posh. Change nothing.
+                       Edit zsh/oh-my-posh.json by hand. Needs python3 and
+                       oh-my-posh.
 
 Options:
   -y, --yes            Ask nothing. Only for configs and uninstall.
@@ -562,7 +562,7 @@ guided() {
   case $RESULTS in *" failed"*) return 1 ;; esac
 }
 
-# prompt_tool: run tools/prompt.py. It changes only files in the repo.
+# prompt_tool: run tools/prompt.py. It changes no file.
 prompt_tool() {
   local tool
   for tool in python3 oh-my-posh; do

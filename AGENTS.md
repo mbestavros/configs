@@ -14,7 +14,7 @@ This repo holds shared configs for zsh, git, vim, tmux, ssh, and some apps. `./s
 | Lint the scripts | `shellcheck setup.sh lib/*.sh tests/*.sh` |
 | Test with macOS bash 3.2 | `MBC_TEST_BASH=/bin/bash tests/configs_test.sh` (and the other test files) |
 | Test with macOS Python 3.9 | `MBC_TEST_PYTHON=/usr/bin/python3 tests/prompt_test.sh` |
-| Change the prompt | `./setup.sh prompt` (interactive), or `tools/prompt.py --set KEY=VALUE` |
+| Preview the prompt | Edit `zsh/oh-my-posh.json`, then run `tools/prompt.py </dev/null` (or `tools/prompt.py FILE </dev/null` for a draft) |
 
 The tests use a temporary `HOME`. They do not change the real dotfiles.
 
@@ -28,7 +28,7 @@ The tests use a temporary `HOME`. They do not change the real dotfiles.
 
 - `./setup.sh` changes this machine after each yes: the Homebrew packages, the login shell, the dotfiles, the git config, the SSH key, and the GitHub login. Run it only with `</dev/null` unless the user asks. `./setup.sh configs --yes` and `./setup.sh uninstall --yes` change the real dotfiles with no question. Run them only when the user asks. Otherwise, show the preview output and give the command. With `</dev/null`, setup answers no to each question and changes nothing.
 - Do not edit files in `~/.config/mbconfigs`. The installer replaces them on each run. Change the repo and reinstall.
-- Do not edit `zsh/oh-my-posh.json` by hand. `tools/prompt.py` builds it from `zsh/oh-my-posh.answers.json`, and a test fails if they do not match. Change the answers with `tools/prompt.py --set`, or change the build in `tools/prompt.py`.
+- `zsh/oh-my-posh.json` is the source of the prompt. Edit it by hand. Keep the Nerd Font glyphs as `\uXXXX` escapes. `tests/prompt_test.sh` checks that it renders. oh-my-posh does not fail on a file that it cannot parse: it shows its default prompt with `CONFIG PARSE ERROR`.
 - A tmux check or test must not start a server on the user's default socket. Use `tmux -S` with a path in a temp directory, and remove it after.
 
 ## Code rules

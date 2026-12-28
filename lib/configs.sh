@@ -587,24 +587,31 @@ prompt_report() {
     row "Missing" "oh-my-posh"
     row "Install with" "$cmd"
     note "New shells load it after you install it. Set PROMPT_THEME=none to turn it off."
-  elif oh-my-posh config export --config "$REPO_DIR/zsh/oh-my-posh.json" >/dev/null 2>&1; then
+  elif omp_reads "$REPO_DIR/zsh/oh-my-posh.json"; then
     row "Installed" "oh-my-posh"
   else
     row "Installed" "oh-my-posh, but it cannot read zsh/oh-my-posh.json"
-    warn "oh-my-posh $(oh-my-posh version 2>/dev/null) cannot read zsh/oh-my-posh.json. Upgrade oh-my-posh."
+    prompt_config_check
   fi
-  prompt_answers_check
 }
 
-# prompt_answers_check: warn when zsh/oh-my-posh.json is not built from the answers.
-prompt_answers_check() {
-  local out
-  in_list zsh "$ACTIVE" && [ "$PROMPT_THEME" = oh-my-posh ] && command -v python3 >/dev/null || return 0
-  out=$(python3 -I "$REPO_DIR/tools/prompt.py" --repo "$REPO_DIR" --check 2>&1) && return 0
-  case $out in
-    *"does not match"*) warn "zsh/oh-my-posh.json does not match zsh/oh-my-posh.answers.json. Run ./setup.sh prompt." ;;
-    *) warn "tools/prompt.py --check failed: $(printf '%s\n' "$out" | tail -n 1)" ;;
-  esac
+# omp_reads FILE: oh-my-posh can read FILE. For a file that it cannot parse,
+# oh-my-posh exits 0 with its default config, which shows CONFIG PARSE ERROR.
+# Its cache goes to a temp folder: doctor changes nothing in HOME.
+omp_reads() {
+  local out rc tmp
+  tmp=$(mktemp -d)
+  out=$(XDG_CACHE_HOME=$tmp oh-my-posh config export --config "$1" 2>/dev/null); rc=$?
+  rm -rf "$tmp"
+  [ "$rc" = 0 ] || return 1
+  case $out in *"CONFIG PARSE ERROR"*) return 1 ;; esac
+}
+
+# prompt_config_check: warn when oh-my-posh cannot read zsh/oh-my-posh.json.
+prompt_config_check() {
+  in_list zsh "$ACTIVE" && [ "$PROMPT_THEME" = oh-my-posh ] && command -v oh-my-posh >/dev/null || return 0
+  omp_reads "$REPO_DIR/zsh/oh-my-posh.json" && return 0
+  warn "oh-my-posh $(oh-my-posh version 2>/dev/null) cannot read zsh/oh-my-posh.json. Fix the file, or upgrade oh-my-posh. Run: oh-my-posh config export -c zsh/oh-my-posh.json"
 }
 
 # ---App configs---
@@ -748,7 +755,7 @@ check() {
   dotfile_blocks
   app_configs
   agent_skills
-  prompt_answers_check
+  prompt_config_check
   print_warnings
   printf '\n'
   if [ "$CHANGES" = 0 ]; then

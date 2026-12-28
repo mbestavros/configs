@@ -18,8 +18,8 @@ waits for him.
 
 ## Ready
 
-1. [0006](proposals/0006-prompt-by-hand.md#plan) phase 1: retire the
-   prompt generator. Then phase 2 step 1 (F1) and phase 3 (P4).
+1. [0006](proposals/0006-prompt-by-hand.md#plan) phase 2 step 1 (F1),
+   then phase 3 (P4).
 2. B1: The greeting line shows after a commit that changes only files that
    the install does not copy, such as `planning/`. Found on 2026-12-26
    ([research](research/2026-12-26-provisioning.md#1-setup-on-this-mac)).

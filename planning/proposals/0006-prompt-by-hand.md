@@ -1,6 +1,6 @@
 # 0006: Make the oh-my-posh config the source of the prompt
 
-Status: accepted (2026-12-28). Read when: you add an oh-my-posh feature to the prompt, or you change `tools/prompt.py`.
+Status: in-progress (2026-12-28). Read when: you add an oh-my-posh feature to the prompt, or you change `tools/prompt.py`.
 Context: [prompt review](../reviews/2026-12-27-prompt.md), P4 to P6 and Q1. Research: [2026-12-26-prompt.md](../research/2026-12-26-prompt.md), sections 6, 8, and 9. History: [0005](../archive/proposals/0005-prompt-tool.md).
 
 ## Problem
@@ -50,7 +50,7 @@ Remove: the questions, `build()`, the answers file, `--check`, `--print`, `--set
 
 Checks:
 
-- Doctor already runs `oh-my-posh config export` on the config and warns when it fails. Remove `prompt_answers_check`.
+- The install already runs `oh-my-posh config export` on the config and warns when it fails. Doctor gets the same check in place of `prompt_answers_check`. oh-my-posh exits 0 for a file that it cannot parse, so the check also looks for `CONFIG PARSE ERROR` in the export ([research](../research/2026-12-26-prompt.md#8-marks-prompt)). Doctor gives oh-my-posh a temp cache, so that it changes nothing in `HOME`.
 - `tests/prompt_test.sh` renders the repo config, left and right, with status 0 and 1, and fails on an error. This replaces the combination test of P7. The git and job count tests stay.
 
 Phase 2 features are edits of `zsh/oh-my-posh.json` only.
@@ -63,11 +63,11 @@ Phase 2 features are edits of `zsh/oh-my-posh.json` only.
 
 ## Plan
 
-### Phase 1: retire the generator (accepted)
+### Phase 1: retire the generator (done)
 
-1. [ ] Remove the generator from `tools/prompt.py` and the answers file. Remove the header key from `zsh/oh-my-posh.json`. Add the FILE argument. Base the gallery defaults on the current config. Remove `prompt_answers_check` from `lib/configs.sh`. Change `prompt_tool` in `setup.sh` and its usage text. Files: `tools/prompt.py`, `zsh/oh-my-posh*.json`, `lib/configs.sh`, `setup.sh`. Not `zsh/prompt.zsh`. Done when: `oh-my-posh print primary` and `print right` of the config give the same output before and after.
-2. [ ] Tests in `tests/prompt_test.sh`: remove the tests of the answers and the write; add the render test of the repo config, a preview of a FILE argument, and a test that the gallery defaults come from the config. Run the three test files with both Pythons and shellcheck.
-3. [ ] Documents: README "Prompt" and Layout, AGENTS.md (commands, the rule on `zsh/oh-my-posh.json`), decisions.md (zsh module), research section 8, the review status of P5 and P6.
+1. [x] Remove the generator from `tools/prompt.py` and the answers file. Remove the header key from `zsh/oh-my-posh.json`. Add the FILE argument. Base the gallery defaults on the current config. Replace `prompt_answers_check` in `lib/configs.sh` with a check that oh-my-posh can read the config. Change `prompt_tool` in `setup.sh` and its usage text. Files: `tools/prompt.py`, `zsh/oh-my-posh*.json`, `lib/configs.sh`, `setup.sh`. Not `zsh/prompt.zsh`. Done when: `oh-my-posh print primary` and `print right` of the config give the same output before and after.
+2. [x] Tests in `tests/prompt_test.sh`: remove the tests of the answers and the write; add the render test of the repo config, a preview of a FILE argument, a test that the gallery defaults come from the config, and a test that doctor warns for a config that oh-my-posh cannot parse. Run the three test files with both Pythons and shellcheck.
+3. [x] Documents: README "Prompt" and Layout, AGENTS.md (commands, the rule on `zsh/oh-my-posh.json`), decisions.md (zsh module), research section 8, the review status of P5 and P6.
 
 ### Phase 2: features (accepted: F1 and F4)
 

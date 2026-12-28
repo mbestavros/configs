@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for tools/prompt.py and ./setup.sh prompt. Each test runs on a copy of
+# Tests for zsh/oh-my-posh.json, tools/prompt.py, and ./setup.sh prompt. Each test runs on a copy of
 # the repo in a temporary folder, with a temporary HOME.
 #   MBC_TEST_PYTHON=PATH  Run the tool with this python3, e.g. /usr/bin/python3.
 # Run: tests/prompt_test.sh. The other options are in tests/lib.sh.
@@ -12,7 +12,6 @@
 . "$(dirname "$0")/lib.sh"
 
 PY=${MBC_TEST_PYTHON:-python3}
-ANSWERS=zsh/oh-my-posh.answers.json
 CONFIG=zsh/oh-my-posh.json
 
 setup() {
@@ -29,7 +28,7 @@ setup() {
 
 teardown() { keep_output; rm -rf "$T"; }
 
-# tool ARG...: run the tool on the copy. A test gives answers through a pipe.
+# tool ARG...: run the tool on the copy. A test gives the menu input through a pipe.
 tool() {
   if [ -p /dev/stdin ]; then "$PY" -I "$T/repo/tools/prompt.py" --repo "$T/repo" "$@" >"$T/out" 2>&1
   else "$PY" -I "$T/repo/tools/prompt.py" --repo "$T/repo" "$@" >"$T/out" 2>&1 </dev/null
@@ -38,20 +37,7 @@ tool() {
 # copy_setup_sh ARG...: run the setup.sh of the copy.
 copy_setup_sh() { ${MBC_TEST_BASH:+"$MBC_TEST_BASH"} "$T/repo/setup.sh" "$@" >"$T/out" 2>&1 </dev/null; }
 
-# hand_edit: change the config as a person would.
-hand_edit() {
-  sed 's/"final_space": true/"final_space": false/' "$T/repo/$CONFIG" > "$T/edit" && mv "$T/edit" "$T/repo/$CONFIG"
-}
-
-snapshot() { (cd "$T/repo/zsh" && cksum oh-my-posh*); }
-
-test_repo_config_matches_the_answers() {
-  setup
-  need "$PY" || { teardown; return; }
-  "$PY" -I "$REPO_DIR/tools/prompt.py" --check >"$T/out" 2>&1; rc=$?
-  check '[ $rc = 0 ]' "$CONFIG does not match $ANSWERS. Change the prompt with ./setup.sh prompt."
-  teardown
-}
+snapshot() { (cd "$T/repo" && find . -type f | sort | xargs cksum); }
 
 test_tool_compiles() {
   setup
@@ -60,24 +46,62 @@ test_tool_compiles() {
   teardown
 }
 
-test_print_and_check() {
+# The repo config renders with no error, on the left and right, with status 0 and 1.
+test_repo_config_renders() {
   setup
-  need "$PY" || { teardown; return; }
-  tool --print
-  check 'cmp -s "$T/out" "$T/repo/$CONFIG"' "--print differs from $CONFIG"
-  check 'grep -q "\"mbconfigs\": \"Built by tools/prompt.py" "$T/out"' "no header key in the config"
-  hand_edit
-  tool --check; rc=$?
-  check '[ $rc = 1 ]' "--check passed after a hand edit"
-  check 'grep -q "does not match" "$T/out"' "--check gave no message"
+  need oh-my-posh || { teardown; return; }
+  bad=0
+  for kind in primary right; do
+    for status in 0 1; do
+      if ! oh-my-posh print "$kind" -c "$T/repo/$CONFIG" --shell zsh --status "$status" --job-count 1 \
+        --pwd "$T" >"$T/out" 2>&1 || grep -q -e "<no value>" -e "can't evaluate" -e unable "$T/out" ||
+        { [ "$kind" = primary ] && [ -z "$(tr -d ' \n' <"$T/out")" ]; }; then
+        bad=$((bad + 1))
+        printf 'bad render: %s %s\n' "$kind" "$status" >>"$T/bad"
+        cat "$T/out" >>"$T/bad"
+      fi
+    done
+  done
+  [ -f "$T/bad" ] && mv "$T/bad" "$T/out"
+  check '[ "$bad" = 0 ]' "the repo config does not render"
   teardown
 }
 
-test_real_oh_my_posh_reads_the_built_config() {
+test_preview_of_a_file() {
   setup
   need "$PY" oh-my-posh || { teardown; return; }
-  printf 'y\n' | tool --set lines=1 --set time=null
-  check 'oh-my-posh config export --config "$T/repo/$CONFIG" >/dev/null 2>&1' "oh-my-posh cannot read a one-line config"
+  printf '{"version": 4, "blocks": [{"type": "prompt", "alignment": "left", "segments": [{"type": "text", "style": "plain", "template": "DRAFT"}]}]}\n' >"$T/draft.json"
+  before=$(snapshot)
+  tool "$T/draft.json"; rc=$?
+  check '[ $rc = 0 ] && grep -q DRAFT "$T/out"' "no preview of the file"
+  check '[ "$(snapshot)" = "$before" ]' "the preview changed the repo"
+  tool "$T/none.json"; rc=$?
+  check '[ $rc = 2 ] && grep -q "no such file" "$T/out"' "no error for a missing file"
+  printf '{"blocks": [' >"$T/bad.json"
+  tool "$T/bad.json"
+  check 'grep -q "oh-my-posh cannot read" "$T/out"' "no message for a file that oh-my-posh cannot read"
+  teardown
+}
+
+test_gallery_defaults_come_from_the_config() {
+  setup
+  need "$PY" oh-my-posh || { teardown; return; }
+  py "
+cfg = prompt.export('$T/repo/$CONFIG')
+f = prompt.features(cfg)
+print(f['style'], f['charset'], f['lines'], f['right'])" >"$T/out" 2>&1
+  check 'grep -qx "rainbow nerd 2 yes" "$T/out"' "wrong features of the repo config"
+  teardown
+}
+
+test_doctor_warns_when_oh_my_posh_cannot_read_the_config() {
+  setup
+  need oh-my-posh || { teardown; return; }
+  ${MBC_TEST_BASH:-bash} "$T/repo/lib/configs.sh" check --modules zsh >"$T/out" 2>&1
+  check '! grep -q "cannot read zsh/oh-my-posh.json" "$T/out"' "warned with a good config"
+  printf '{"blocks": [' >"$T/repo/$CONFIG"
+  ${MBC_TEST_BASH:-bash} "$T/repo/lib/configs.sh" check --modules zsh >"$T/out" 2>&1
+  check 'grep -q "cannot read zsh/oh-my-posh.json" "$T/out"' "no warning for a bad config"
   teardown
 }
 
@@ -113,46 +137,6 @@ prompt.render('$T/repo/$CONFIG', 'right')" >"$T/out" 2>&1
   teardown
 }
 
-# Each value of each answer at least once, and a fixed random sample. Each
-# config renders with no error, with status 0 and 1, on the left and right.
-test_answer_combinations_render() {
-  setup
-  need "$PY" oh-my-posh || { teardown; return; }
-  py '
-import json, os, random, subprocess
-os.makedirs(prompt.CACHE, exist_ok=True)
-rnd = random.Random(5)
-def any_answers():
-    return {k: rnd.choice(o)[1] for k, _, o, _ in prompt.QUESTIONS}
-sample = [any_answers() for _ in range(100)]
-for key, _, options, cond in prompt.QUESTIONS:
-    for _, value in options:
-        c = any_answers()
-        while cond and not cond(c):
-            c = any_answers()
-        sample.append(dict(c, **{key: value}))
-bad = 0
-for i, c in enumerate(sample):
-    path = "%s/c%d.json" % (prompt.CACHE, i)
-    with open(path, "w") as f:
-        f.write(prompt.dumps(prompt.build(c)))
-    for kind in ("primary", "right"):
-        for status in ("0", "1"):
-            r = subprocess.run(["oh-my-posh", "print", kind, "-c", path, "--shell", "zsh",
-                                "--status", status, "--job-count", "1", "--pwd", prompt.CWD], env=prompt.ENV,
-                               capture_output=True, text=True)
-            out = r.stdout + r.stderr
-            if r.returncode or (kind == "primary" and not r.stdout.strip()) or any(
-                    e in out for e in ("<no value>", "can'"'"'t evaluate", "unable")):
-                bad += 1
-                if bad <= 3:
-                    print("bad render: %s %s %s\n%s" % (kind, status, json.dumps(c), out))
-print("%d configs, %d bad renders" % (len(sample), bad))
-' >"$T/out" 2>&1
-  check 'grep -q " 0 bad renders" "$T/out"' "a combination of answers does not render"
-  teardown
-}
-
 test_git_segment_has_one_mark_for_each_change() {
   setup
   need "$PY" git oh-my-posh || { teardown; return; }
@@ -176,36 +160,14 @@ test_prompt_shows_the_job_count() {
   teardown
 }
 
-test_back_at_the_first_question_stays() {
-  setup
-  need "$PY" oh-my-posh || { teardown; return; }
-  printf '2\nb\n' | tool
-  check 'grep -q "This is the first question" "$T/out"' "no message for b at the first question"
-  check '[ "$(grep -c "== Prompt style ==" "$T/out")" = 2 ]' "the first question did not show again"
-  teardown
-}
-
 test_tool_reads_utf8_in_another_locale() {
   setup
-  need "$PY" || { teardown; return; }
+  need "$PY" oh-my-posh || { teardown; return; }
   # macOS: en_US.ISO8859-1. Linux: en_US.iso88591.
   latin1=$(locale -a 2>/dev/null | grep -i -x 'en_US\.iso8859-\{0,1\}1' | head -n 1)
   if [ -z "$latin1" ]; then skip "no en_US Latin-1 locale"; teardown; return; fi
-  LC_ALL=$latin1 tool --check; rc=$?
-  check '[ $rc = 0 ]' "--check fails in a Latin-1 locale"
-  printf 'y\n' | LC_ALL=$latin1 tool --set time=null; rc=$?
-  check '[ $rc = 0 ] && ! grep -q Traceback "$T/out"' "--set fails in a Latin-1 locale"
-  teardown
-}
-
-test_set_of_a_key_with_no_effect_gives_a_note() {
-  setup
-  need "$PY" || { teardown; return; }
-  printf 'y\n' | tool --set bg=c240
-  check 'grep -q "bg has no effect" "$T/out"' "no note for a key with no effect"
-  check 'grep -q "\"bg\": \"c240\"" "$T/repo/$ANSWERS"' "the answer was not written"
-  printf 'y\n' | tool --set style=classic --set bg=c234
-  check '! grep -q "has no effect" "$T/out"' "a note for a key with an effect"
+  LC_ALL=$latin1 tool; rc=$?
+  check '[ $rc = 0 ] && ! grep -q Traceback "$T/out"' "the preview fails in a Latin-1 locale"
   teardown
 }
 
@@ -248,80 +210,6 @@ FAKE
   teardown
 }
 
-test_set_writes_both_files() {
-  setup
-  need "$PY" || { teardown; return; }
-  rm -f "$T/repo/zsh/"*.bak
-  printf 'y\n' | tool --set time=null --set spacing=false
-  check 'grep -q "\"time\": null" "$T/repo/$ANSWERS"' "time not written"
-  check 'grep -q "\"spacing\": false" "$T/repo/$ANSWERS"' "spacing not written"
-  check '! grep -q "\"type\": \"time\"" "$T/repo/$CONFIG"' "the config still has a time segment"
-  check '! ls "$T/repo/zsh/"*.bak >/dev/null 2>&1' "a backup in the repo"
-  check '! ls "$XDG_CACHE_HOME/mbconfigs-prompt/"*.bak >/dev/null 2>&1' "a backup with no hand edit"
-  check 'grep -q "./setup.sh configs" "$T/out"' "next commands not shown"
-  tool --check; rc=$?
-  check '[ $rc = 0 ]' "the written files do not match"
-  teardown
-}
-
-test_set_with_no_answer_changes_nothing() {
-  setup
-  need "$PY" || { teardown; return; }
-  before=$(snapshot)
-  tool --set time=null
-  check '[ "$(snapshot)" = "$before" ]' "the files changed with no answer"
-  check 'grep -q "Nothing was changed" "$T/out"' "no message"
-  printf 'y\n' | tool --set sep=slanted
-  check 'grep -q "No change" "$T/out"' "a set to the same value is a change"
-  check '[ "$(snapshot)" = "$before" ]' "the files changed with the same value"
-  teardown
-}
-
-test_hand_edit_is_not_overwritten() {
-  setup
-  need "$PY" || { teardown; return; }
-  rm -f "$T/repo/zsh/"*.bak
-  hand_edit
-  before=$(snapshot)
-  printf 'y\ny\n' | tool --set time=null
-  check '[ "$(snapshot)" = "$before" ]' "the tool overwrote a hand edit"
-  check 'grep -q "final_space" "$T/out"' "the hand edit was not shown"
-  printf 'o\ny\n' | tool --set time=null
-  check 'grep -q "\"final_space\": true" "$T/repo/$CONFIG"' "overwrite kept the hand edit"
-  check 'grep -q "\"final_space\": false" "$XDG_CACHE_HOME/mbconfigs-prompt/oh-my-posh.json.bak"' "no backup of the hand edit"
-  check '! ls "$T/repo/zsh/"*.bak >/dev/null 2>&1' "a backup in the repo"
-  teardown
-}
-
-test_overwrite_with_no_change_of_answers() {
-  setup
-  need "$PY" || { teardown; return; }
-  hand_edit
-  printf 'o\ny\n' | tool --set sep=slanted
-  tool --check; rc=$?
-  check '[ $rc = 0 ]' "overwrite with the same answers did not write"
-  teardown
-}
-
-test_bad_answers_are_rejected() {
-  setup
-  need "$PY" || { teardown; return; }
-  tool --set time=noon; rc=$?
-  check '[ $rc = 2 ] && grep -q "bad value for time: noon" "$T/out"' "accepted a bad --set value"
-  tool --set colour=red; rc=$?
-  check '[ $rc = 2 ] && grep -q "KEY=VALUE" "$T/out"' "accepted a bad --set key"
-  sed 's/"style"/"colour"/' "$T/repo/$ANSWERS" > "$T/a" && mv "$T/a" "$T/repo/$ANSWERS"
-  tool --check; rc=$?
-  check '[ $rc = 2 ] && grep -q "unknown key in $ANSWERS: colour" "$T/out"' "accepted an unknown key"
-  sed 's/"colour": "rainbow"/"style": "neon"/' "$T/repo/$ANSWERS" > "$T/a" && mv "$T/a" "$T/repo/$ANSWERS"
-  tool --check; rc=$?
-  check '[ $rc = 2 ] && grep -q "bad value for style" "$T/out"' "accepted a bad value"
-  sed 's/"style": "neon"/"style": "rainbow"/; s/"lines": 2/"lines": true/' "$T/repo/$ANSWERS" > "$T/a" && mv "$T/a" "$T/repo/$ANSWERS"
-  tool --check; rc=$?
-  check '[ $rc = 2 ] && grep -q "bad value for lines" "$T/out"' "accepted true for a number"
-  teardown
-}
-
 test_setup_prompt_with_no_input_changes_nothing() {
   setup
   need "$PY" oh-my-posh || { teardown; return; }
@@ -329,7 +217,7 @@ test_setup_prompt_with_no_input_changes_nothing() {
   (cd "$T" && copy_setup_sh prompt); rc=$?
   check '[ $rc = 0 ]' "setup.sh prompt failed"
   check '[ "$(snapshot)" = "$before" ]' "setup.sh prompt changed the files"
-  check 'grep -q "No change" "$T/out"' "no message"
+  check 'grep -q "== repo/zsh/oh-my-posh.json ==" "$T/out"' "no preview of the repo config"
   check '! grep -q Traceback "$T/out"' "the tool failed"
   teardown
 }
@@ -350,17 +238,6 @@ test_setup_prompt_rejects_other_steps() {
   setup
   copy_setup_sh prompt configs; rc=$?
   check '[ $rc != 0 ] && grep -q "cannot go with" "$T/out"' "accepted prompt with a step"
-  teardown
-}
-
-test_doctor_warns_after_a_hand_edit() {
-  setup
-  need "$PY" || { teardown; return; }
-  ${MBC_TEST_BASH:-bash} "$T/repo/lib/configs.sh" check --modules zsh >"$T/out" 2>&1
-  check '! grep -q "does not match" "$T/out"' "warned with no hand edit"
-  hand_edit
-  ${MBC_TEST_BASH:-bash} "$T/repo/lib/configs.sh" check --modules zsh >"$T/out" 2>&1
-  check 'grep -q "zsh/oh-my-posh.json does not match zsh/oh-my-posh.answers.json" "$T/out"' "no warning after a hand edit"
   teardown
 }
 
