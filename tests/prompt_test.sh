@@ -173,6 +173,19 @@ test_back_at_the_first_question_stays() {
   teardown
 }
 
+test_tool_reads_utf8_in_another_locale() {
+  setup
+  need "$PY" || { teardown; return; }
+  # macOS: en_US.ISO8859-1. Linux: en_US.iso88591.
+  latin1=$(locale -a 2>/dev/null | grep -i -x 'en_US\.iso8859-\{0,1\}1' | head -n 1)
+  if [ -z "$latin1" ]; then skip "no en_US Latin-1 locale"; teardown; return; fi
+  LC_ALL=$latin1 tool --check; rc=$?
+  check '[ $rc = 0 ]' "--check fails in a Latin-1 locale"
+  printf 'y\n' | LC_ALL=$latin1 tool --set time=null; rc=$?
+  check '[ $rc = 0 ] && ! grep -q Traceback "$T/out"' "--set fails in a Latin-1 locale"
+  teardown
+}
+
 test_set_writes_both_files() {
   setup
   need "$PY" || { teardown; return; }

@@ -27,6 +27,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y zsh tmux vim shellcheck zsh-autosuggestions zsh-syntax-highlighting
+          # tests/prompt_test.sh needs a Latin-1 locale.
+          sudo localedef -i en_US -f ISO-8859-1 en_US.ISO-8859-1
           # The Ubuntu runner has Homebrew. Put only oh-my-posh on PATH.
           /home/linuxbrew/.linuxbrew/bin/brew install oh-my-posh
           echo "/home/linuxbrew/.linuxbrew/opt/oh-my-posh/bin" >> "$GITHUB_PATH"

@@ -384,13 +384,13 @@ def render(path, kind="primary"):
     out = subprocess.run(
         ["oh-my-posh", "print", kind, "-c", path, "--shell", "zsh", "--escape=false",
          "-w", str(width()), "--status", "0", "--job-count", "1", "--pwd", CWD],
-        cwd=CWD, env=ENV, capture_output=True, text=True).stdout
+        cwd=CWD, env=ENV, capture_output=True, encoding="utf-8").stdout
     return OSC.sub("", out).replace("%{", "").replace("%}", "").replace("%%", "%")
 
 
 def show_file(path, cmd="git status", only_current=False):
     """Print a prompt as zsh would show it: an earlier prompt, output, the new prompt."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         text = f.read()
     has_transient = "transient_prompt" in text
     has_newline = '"newline": true' in text.split('"segments"')[0] if path.endswith(".json") else False
@@ -417,7 +417,7 @@ def show_file(path, cmd="git status", only_current=False):
 
 def show(c):
     os.makedirs(CACHE, exist_ok=True)
-    with open(PREVIEW, "w") as f:
+    with open(PREVIEW, "w", encoding="utf-8") as f:
         json.dump(build(c), f, ensure_ascii=False, indent=2)
     show_file(PREVIEW)
 
@@ -461,7 +461,7 @@ def valid(key, value):
 def load_answers(repo):
     path = os.path.join(repo, ANSWERS_FILE)
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
     except OSError as e:
         raise AnswersError(f"cannot read {ANSWERS_FILE}: {e.strerror}")
@@ -532,7 +532,7 @@ def wizard(c):
 
 def try_shell(c):
     os.makedirs(CACHE, exist_ok=True)
-    with open(TRY, "w") as f:
+    with open(TRY, "w", encoding="utf-8") as f:
         f.write(dumps(build(c)))
     print(f"{D}A test zsh with the new prompt. Type exit to come back.{R}")
     subprocess.run(["sh", os.path.join(TOOLS, "prompt-shell.sh"), TRY])
@@ -586,7 +586,7 @@ def write_files(repo, c, current, current_answers, force=False):
         path = os.path.join(repo, name)
         if os.path.exists(path):
             shutil.copy2(path, path + ".bak")
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write(text)
     section("Written")
     row(CONFIG_FILE, f"backup in {CONFIG_FILE}.bak")
@@ -601,7 +601,7 @@ def write_files(repo, c, current, current_answers, force=False):
 
 def read_text(path):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return f.read()
     except OSError:
         return None
@@ -616,6 +616,7 @@ def main():
     mode.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                       help="change an answer with no menu; you can repeat it")
     args = p.parse_args()
+    sys.stdout.reconfigure(errors="replace")
     repo = os.path.abspath(args.repo)
     try:
         answers = load_answers(repo)
@@ -698,7 +699,7 @@ def features(cfg):
 def theme_features(themes):
     names = sorted(n for n in os.listdir(themes) if ".omp." in n)
     try:
-        with open(FEATURES) as f:
+        with open(FEATURES, encoding="utf-8") as f:
             cached = json.load(f)
         if sorted(cached) == names:
             return cached
@@ -708,14 +709,14 @@ def theme_features(themes):
     out = {}
     for n in names:
         r = subprocess.run(["oh-my-posh", "config", "export", "-c", os.path.join(themes, n), "--format", "json"],
-                           env=ENV, capture_output=True, text=True)
+                           env=ENV, capture_output=True, encoding="utf-8")
         try:
             out[n] = features(json.loads(r.stdout))
         except ValueError:
             out[n] = None
     out = {k: v for k, v in out.items() if v}
     os.makedirs(os.path.dirname(FEATURES), exist_ok=True)
-    with open(FEATURES, "w") as f:
+    with open(FEATURES, "w", encoding="utf-8") as f:
         json.dump(out, f)
     return out
 
@@ -758,7 +759,7 @@ def from_build(a):
 def narrow(feats, themes, c):
     """Ask the filter questions. Each answer narrows the themes for the next one."""
     try:
-        with open(FILTER) as f:
+        with open(FILTER, encoding="utf-8") as f:
             saved = json.load(f)
     except (OSError, ValueError):
         saved = {}
@@ -808,7 +809,7 @@ def gallery(c):
         names, chosen = narrow(feats, themes, c)
         if chosen:
             os.makedirs(CACHE, exist_ok=True)
-            with open(FILTER, "w") as f:
+            with open(FILTER, "w", encoding="utf-8") as f:
                 json.dump(chosen, f)
     print(f"{D}The gallery is for ideas. To use an idea, change your choices.{R}")
     shown, page, size = names, 0, 8
