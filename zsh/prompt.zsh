@@ -7,17 +7,6 @@
 (( ${+functions[p10k]} || ${+functions[_omp_precmd]} || ${+functions[starship_precmd]} )) && return 0
 [[ -n ${ZSH_THEME:-} ]] && return 0
 
-# The config shows the job count from MBC_JOBS.
-_mbc_jobs() {
-  if (( ${#jobstates} )); then
-    export MBC_JOBS=${#jobstates}
-  else
-    unset MBC_JOBS
-  fi
-}
-autoload -Uz add-zsh-hook
-add-zsh-hook precmd _mbc_jobs
-
 # Parse the init with no aliases. An alias such as `continue` changes the code
 # of the oh-my-posh functions.
 if [[ -o aliases ]]; then

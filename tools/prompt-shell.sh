@@ -13,9 +13,6 @@ export XDG_CACHE_HOME=$OMP_TEST_DIR/cache
 HISTFILE=$OMP_TEST_DIR/history; HISTSIZE=1000; SAVEHIST=1000
 MBC_GREETING=0
 
-_mbc_jobs() { local n=${#jobstates}; (( n )) && export MBC_JOBS=$n || unset MBC_JOBS; }
-autoload -Uz add-zsh-hook && add-zsh-hook precmd _mbc_jobs
-
 eval "$(oh-my-posh init zsh --config "$OMP_TEST_CONFIG")"
 
 [[ -r ~/.config/mbconfigs/zsh/init.zsh ]] && source ~/.config/mbconfigs/zsh/init.zsh

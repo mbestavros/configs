@@ -27,7 +27,7 @@ FEATURES = os.path.join(CACHE, "cache", "theme-features.json")
 CWD = os.getcwd()
 # With the POSH_ variables of a running shell, oh-my-posh renders that shell's config, not -c.
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("POSH_")}
-ENV.update(XDG_CACHE_HOME=os.path.join(CACHE, "cache"), MBC_JOBS="1")
+ENV.update(XDG_CACHE_HOME=os.path.join(CACHE, "cache"))
 ANSWERS_FILE = "zsh/oh-my-posh.answers.json"
 CONFIG_FILE = "zsh/oh-my-posh.json"
 HEADER = f"Built by tools/prompt.py from {ANSWERS_FILE}. Run ./setup.sh prompt to change it."
@@ -210,7 +210,7 @@ def segments(c):
          "template": word("took") + "{{ .FormattedMs }} " + ic("exec").strip(),
          "options": {"threshold": 3000, "style": "austin"}},
         {"type": "text", "fg": "p:c6", "bg": "p:c0", "cond": True,
-         "if": ".Env.MBC_JOBS", "template": (ic("jobs") or "jobs ") + "{{ .Env.MBC_JOBS }}"},
+         "if": "gt .Jobs 0", "template": (ic("jobs") or "jobs ") + "{{ .Jobs }}"},
         {"type": "text", "fg": "p:c3", "bg": "p:c0", "cond": True,
          "if": ".Env.DIRENV_DIR", "template": "direnv"},
         {"type": "python", "fg": "p:c0", "bg": "p:c4", "cond": True,

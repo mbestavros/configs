@@ -127,7 +127,7 @@ for i, c in enumerate(sample):
     for kind in ("primary", "right"):
         for status in ("0", "1"):
             r = subprocess.run(["oh-my-posh", "print", kind, "-c", path, "--shell", "zsh",
-                                "--status", status, "--pwd", prompt.CWD], env=prompt.ENV,
+                                "--status", status, "--job-count", "1", "--pwd", prompt.CWD], env=prompt.ENV,
                                capture_output=True, text=True)
             out = r.stdout + r.stderr
             if r.returncode or (kind == "primary" and not r.stdout.strip()) or any(
@@ -152,6 +152,15 @@ test_git_segment_has_one_mark_for_each_change() {
     sed 's/\x1b\[[0-9;]*m//g; s/%[{}]//g' >"$T/out"
   check 'grep -q "~1 | ?1 ~1" "$T/out"' "the git segment does not show staged | working"
   check '! grep -q -e "+~" -e "!?" "$T/out"' "the git segment shows two marks for one change"
+  teardown
+}
+
+test_prompt_shows_the_job_count() {
+  setup
+  need oh-my-posh || { teardown; return; }
+  oh-my-posh print primary -c "$T/repo/$CONFIG" --shell zsh --pwd "$T" >"$T/out" 2>&1
+  oh-my-posh print primary -c "$T/repo/$CONFIG" --shell zsh --pwd "$T" --job-count 7 >"$T/out7" 2>&1
+  check '! cmp -s "$T/out" "$T/out7" && grep -q " 7 " "$T/out7"' "no job count with 7 jobs"
   teardown
 }
 

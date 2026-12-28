@@ -85,7 +85,7 @@
           "style": "powerline",
           "foreground": "p:c6",
           "background": "p:c0",
-          "template": "{{ if .Env.MBC_JOBS }} \uf013 {{ .Env.MBC_JOBS }} {{ end }}",
+          "template": "{{ if gt .Jobs 0 }} \uf013 {{ .Jobs }} {{ end }}",
           "powerline_symbol": "\ue0ba",
           "invert_powerline": true
         },

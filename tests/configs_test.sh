@@ -253,9 +253,6 @@ test_prompt_loads_oh_my_posh() {
   check '[ "$(omp_zsh "print -r -- \$PROMPT")" = "omp-prompt" ]' "oh-my-posh prompt not loaded"
   check '[ "$(cat "$T/omp-config")" = "$HOME/.config/mbconfigs/zsh/oh-my-posh.json" ]' "wrong config path"
   check '[ -f "$HOME/.config/mbconfigs/zsh/oh-my-posh.json" ]' "config not copied"
-  out=$(omp_zsh 'sleep 5 &
-for f in $precmd_functions; do $f; done; print -r -- "jobs=$MBC_JOBS"; kill %1')
-  check 'printf "%s\n" "$out" | grep -qx "jobs=1"' "MBC_JOBS not set with a job: $out"
   run --modules zsh --set GREETING=0 --set PROMPT_THEME=none
   check '[ "$(omp_zsh "print -r -- \$PROMPT")" != "omp-prompt" ]' "PROMPT_THEME=none loaded the prompt"
   check '! grep -q "^Prompt" "$T/out"' "prompt reported with PROMPT_THEME=none"
