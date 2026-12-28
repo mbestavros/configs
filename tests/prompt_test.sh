@@ -81,6 +81,21 @@ print("unused: %s; undefined: %s" % (sorted(palette - used), sorted(used - palet
   teardown
 }
 
+# On a narrow terminal, such as the iPad SSH client at half width (62), the
+# time and user@host segments hide. At full width (125), they show.
+test_narrow_terminal_hides_time_and_host() {
+  setup
+  need oh-my-posh || { teardown; return; }
+  for w in 125 62; do
+    SSH_CONNECTION="10.0.0.1 1 10.0.0.2 22" oh-my-posh print right -c "$T/repo/$CONFIG" --shell zsh --pwd "$T" -w "$w" >"$T/out.$w" 2>&1
+    SSH_CONNECTION="10.0.0.1 1 10.0.0.2 22" oh-my-posh print primary -c "$T/repo/$CONFIG" --shell zsh --pwd "$T" -w "$w" >>"$T/out.$w" 2>&1
+  done
+  cat "$T/out.125" "$T/out.62" >"$T/out"
+  check 'grep -Eq "[0-9]{2}:[0-9]{2}:[0-9]{2}" "$T/out.125" && grep -q "@" "$T/out.125"' "no time or host at width 125"
+  check '! grep -Eq "[0-9]{2}:[0-9]{2}:[0-9]{2}" "$T/out.62" && ! grep -q "@" "$T/out.62"' "time or host at width 62"
+  teardown
+}
+
 test_preview_of_a_file() {
   setup
   need "$PY" oh-my-posh || { teardown; return; }

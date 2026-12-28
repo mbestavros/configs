@@ -130,7 +130,8 @@
           "invert_powerline": true,
           "foreground_templates": [
             "{{ if .Root }}p:error{{ end }}"
-          ]
+          ],
+          "min_width": 110
         },
         {
           "type": "time",
@@ -141,7 +142,8 @@
           "options": {
             "time_format": "15:04:05"
           },
-          "trailing_diamond": ""
+          "trailing_diamond": "",
+          "min_width": 110
         }
       ],
       "filler": "<p:filler,transparent>·</>"

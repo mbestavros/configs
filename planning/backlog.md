@@ -15,9 +15,6 @@ waits for him.
 - Test [0006](proposals/0006-prompt-by-hand.md#phase-2-features-accepted-f1-and-f4)
   F1 in a local Ghostty window: the marks of oh-my-posh and Ghostty double.
   See the Next note of phase 2 step 1.
-- Give the terminal width of the iPad SSH client for
-  [0006](proposals/0006-prompt-by-hand.md#phase-2-features-accepted-f1-and-f4)
-  phase 2 step 2. Run `oh-my-posh get width` there.
 
 ## Ready
 
@@ -29,4 +26,4 @@ waits for him.
 
 ## Blocked
 
-- [0006](proposals/0006-prompt-by-hand.md#phase-2-features-accepted-f1-and-f4) phase 2 step 2 (F4): waits for the iPad width.
+None.

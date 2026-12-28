@@ -75,7 +75,7 @@ One commit each, in `zsh/oh-my-posh.json` only. Each commit adds a test that the
 
 1. [ ] F1 `shell_integration`. Also check for double marks in Ghostty with its own integration. If the marks double, stop and find a fix before the commit.
    Next (2026-12-28): the tmux part works. **Tested** with tmux 3.8a on a temp socket and the key in a copy of the config: `previous-prompt` moved the cursor from line 13 to 11 to 7. Without the key, the cursor did not move. With the key, oh-my-posh puts `133;D` and `133;A` in the prompt text, and `133;C` in preexec. Ghostty's zsh integration (**Read**, `src/shell-integration/zsh/ghostty-integration` on main, 2026-12-28) adds `133;A;cl=line` before PS1 and `133;B` after it in each precmd. It does not check for marks from another tool, and no setting turns off only its marks. So a local Ghostty shell gets two sets of marks. Shells over SSH and in tmux do not load the Ghostty integration. Not tested: if the double marks cause a visible problem. Ghostty is not installed on the headless Mac. Waits for Mark: test in Ghostty, or choose the fallback (the marks only when the Ghostty integration is not loaded).
-2. [ ] F4 `min_width` on the time and session segments. Mark gives the width (`oh-my-posh get width` in the iPad SSH client).
+2. [x] F4 `min_width` on the time and session segments. Mark gives the width (`oh-my-posh get width` in the iPad SSH client).
 
 ### Phase 3: review items (done)
 
