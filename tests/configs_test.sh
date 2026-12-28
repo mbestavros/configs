@@ -384,6 +384,7 @@ test_tmux_block_and_user_settings_win() {
   tmux -S "$sock" -f "$HOME/.tmux.conf" new-session -d
   check '[ "$(tmux -S "$sock" show -gv mouse)" = on ]' "tmux did not load the repo config"
   check '[ "$(tmux -S "$sock" show -gv history-limit)" = 1234 ]' "repo tmux config overrode the user value"
+  check '[ "$(tmux -S "$sock" show -gv focus-events)" = on ]' "tmux focus events are off"
   check '[ "$(tmux -S "$sock" show -gv status)" = 2 ]' "tmux status area is not two lines"
   check '[ "$(tmux -S "$sock" show -gv "status-format[0]")" = "#[fill=terminal]" ]' "tmux spacer line is not blank"
   check 'tmux -S "$sock" show -gv "status-format[1]" | grep -q status-left' "tmux status bar is not on the second line"
