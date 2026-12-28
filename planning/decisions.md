@@ -66,7 +66,7 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
   in the [prompt study](research/2026-12-26-prompt.md), section 8.
   Starship is the fallback (Mark).
 - 2026-12-28: `zsh/oh-my-posh.json` is the source of the prompt. Edit it
-  by hand. `tools/prompt.py` (`./setup.sh prompt`) only previews configs
+  by hand. `tools/prompt.sh` (`./setup.sh prompt`) only previews configs
   and the bundled themes, and writes nothing. There is no wizard. Doctor
   and the install warn when oh-my-posh cannot read the config (Mark,
   [0006](archive/proposals/0006-prompt-by-hand.md) Q1).

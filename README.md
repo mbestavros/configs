@@ -96,12 +96,12 @@ To change the prompt, edit `zsh/oh-my-posh.json`. The [oh-my-posh docs](https://
 
 ```sh
 ./setup.sh prompt              # preview zsh/oh-my-posh.json; it writes nothing
-tools/prompt.py draft.json     # preview another config file
+tools/prompt.sh draft.json     # preview another config file
 ./setup.sh configs             # install the new prompt
 exec zsh                       # load it in this shell
 ```
 
-- `./setup.sh prompt` needs `python3` and oh-my-posh. Its menu can preview another file, show the themes that come with oh-my-posh, and start a test shell with a config. With no input, it shows the preview and stops.
+- `./setup.sh prompt` needs oh-my-posh. It uses `oh-my-posh print preview`. Its menu can preview another file, show the themes that come with oh-my-posh, and start a test shell with a config. With no input, it shows the preview and stops.
 - The install and doctor warn when oh-my-posh cannot read `zsh/oh-my-posh.json`. oh-my-posh then shows its default prompt with `CONFIG PARSE ERROR`.
 - Keep the Nerd Font glyphs as `\uXXXX` escapes in the JSON, so that no editor drops them.
 - `zsh/oh-my-posh.marks.json` adds the prompt marks (OSC 133) to the config, so that tmux can jump between prompts (`previous-prompt`). The module loads it in each shell that did not load the Ghostty zsh integration. That integration adds its own marks.
@@ -170,7 +170,7 @@ Put settings for one machine in `~/.zshrc.local`. See `zsh/zshrc.local.example`.
 ```sh
 tests/configs_test.sh                       # skips a test when a tool is missing
 tests/setup_test.sh                         # setup and doctor, with fakes for chsh, brew, gh, and others
-tests/prompt_test.sh                        # the prompt and its previews; MBC_TEST_PYTHON=/usr/bin/python3 for Python 3.9
+tests/prompt_test.sh                        # the prompt and its previews
 MBC_REQUIRE_ALL=1 tests/configs_test.sh     # fails instead of skips
 MBC_TEST_BASH=/bin/bash tests/configs_test.sh   # runs setup.sh with macOS bash 3.2
 shellcheck setup.sh lib/*.sh tests/*.sh

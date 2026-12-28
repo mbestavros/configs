@@ -1,7 +1,7 @@
 # Review: the prompt config and the preview tool (2026-12-28)
 
-Status: open. Read when: you fix one of these findings, or you change
-`zsh/oh-my-posh.json` or `tools/prompt.py`.
+Status: open. Read when: you answer Q2 (C5), or you change
+`zsh/oh-my-posh.json` or `tools/prompt.sh`.
 
 Scope: `zsh/oh-my-posh.json`, `zsh/oh-my-posh.marks.json`,
 `zsh/prompt.zsh`, `tools/prompt.py`, `tools/prompt-shell.sh`, at commit
@@ -51,8 +51,8 @@ script, and the Python 3.9 rule and its CI step go away.
 | C1 | The first prompt line wraps when it does not fit | Medium | Tested | Fixed |
 | C5 | A long path is wider than a narrow terminal | Low | Tested | Open, Q2 |
 | C2 | Six keys have no effect | Low | Tested | Fixed |
-| C3 | The tool copies `oh-my-posh print preview` | Low | Tested | Open, Q1 |
-| C4 | The theme gallery is 60% of the tool | Low | Measured | Open, Q1 |
+| C3 | The tool copies `oh-my-posh print preview` | Low | Tested | Fixed: option C |
+| C4 | The theme gallery is 60% of the tool | Low | Measured | Fixed: option C |
 
 ## Findings
 
@@ -131,7 +131,8 @@ are the wizard questions of 0005, applied to the bundled themes. The
 picture. The gallery renders in the current folder, which the page
 cannot do.
 
-Q1 for Mark: what should `./setup.sh prompt` keep?
+Q1 for Mark: what should `./setup.sh prompt` keep? Answer (Mark,
+2026-12-28): option C. `tools/prompt.sh` replaced `tools/prompt.py`.
 
 | Option | Change | Effect |
 |---|---|---|

@@ -49,8 +49,7 @@ Commands:
                        changes, then ask.
   prompt               Preview the zsh prompt, zsh/oh-my-posh.json, and the
                        themes that come with oh-my-posh. Change nothing.
-                       Edit zsh/oh-my-posh.json by hand. Needs python3 and
-                       oh-my-posh.
+                       Edit zsh/oh-my-posh.json by hand. Needs oh-my-posh.
 
 Options:
   -y, --yes            Ask nothing. Only for configs and uninstall.
@@ -562,14 +561,11 @@ guided() {
   case $RESULTS in *" failed"*) return 1 ;; esac
 }
 
-# prompt_tool: run tools/prompt.py. It changes no file.
+# prompt_tool: run tools/prompt.sh. It changes no file.
 prompt_tool() {
-  local tool
-  for tool in python3 oh-my-posh; do
-    command -v "$tool" >/dev/null || warn "$tool is not installed. ./setup.sh prompt needs it."
-  done
+  command -v oh-my-posh >/dev/null || warn "oh-my-posh is not installed. ./setup.sh prompt needs it."
   if [ "$WARNINGS" -gt 0 ]; then print_warnings; exit 1; fi
-  exec python3 -I "$REPO_DIR/tools/prompt.py" --repo "$REPO_DIR"
+  exec "$BASH" "$REPO_DIR/tools/prompt.sh"
 }
 
 case $COMMAND in

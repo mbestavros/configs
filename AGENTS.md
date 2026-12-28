@@ -10,11 +10,10 @@ This repo holds shared configs for zsh, git, vim, tmux, ssh, and some apps. `./s
 | Check this machine | `./setup.sh doctor` |
 | Guided setup, with no changes | `./setup.sh </dev/null` |
 | Preview an install | `./setup.sh doctor --diff`, with the settings options for other settings |
-| Check shell syntax | `bash -n setup.sh lib/*.sh` |
-| Lint the scripts | `shellcheck setup.sh lib/*.sh tests/*.sh` |
+| Check shell syntax | `bash -n setup.sh lib/*.sh tools/prompt.sh` |
+| Lint the scripts | `shellcheck setup.sh lib/*.sh tests/*.sh tools/*.sh` |
 | Test with macOS bash 3.2 | `MBC_TEST_BASH=/bin/bash tests/configs_test.sh` (and the other test files) |
-| Test with macOS Python 3.9 | `MBC_TEST_PYTHON=/usr/bin/python3 tests/prompt_test.sh` |
-| Preview the prompt | Edit `zsh/oh-my-posh.json`, then run `tools/prompt.py </dev/null` (or `tools/prompt.py FILE </dev/null` for a draft) |
+| Preview the prompt | Edit `zsh/oh-my-posh.json`, then run `tools/prompt.sh </dev/null` (or `tools/prompt.sh FILE </dev/null` for a draft) |
 
 The tests use a temporary `HOME`. They do not change the real dotfiles.
 
@@ -33,8 +32,7 @@ The tests use a temporary `HOME`. They do not change the real dotfiles.
 
 ## Code rules
 
-- `setup.sh` and `lib/` must run on macOS `/bin/bash` 3.2. Do not use `declare -A`, `mapfile`, `${var,,}`, or `local -n`.
-- `tools/prompt.py` must run on Python 3.9, the `/usr/bin/python3` of the macOS Command Line Tools. It uses only the standard library. Shell startup never runs it.
+- `setup.sh`, `lib/`, and `tools/prompt.sh` must run on macOS `/bin/bash` 3.2. Do not use `declare -A`, `mapfile`, `${var,,}`, or `local -n`.
 - Match the style of the file you change. Keep comments short. Do not add obvious comments.
 - Add or update a test in `tests/` for each change in behavior.
 - Output uses `section`, `row`, `note`, and `warn` from `lib/output.sh`. Do not print with `echo`.
