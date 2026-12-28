@@ -86,6 +86,11 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
 - 2026-12-26: The status area has two lines: a blank spacer line next to the
   panes, then the bar on a gray background. The colors use the 256-color
   palette, not true color (Mark).
+- 2026-12-28: The status bar can be at the bottom (default) or the top. The
+  spacer line is always between the bar and the panes. An arrow at the right
+  end of the bar moves it. The click sets `status-position` for the server,
+  and a reload keeps it. To start at the top, set `status-position top` in
+  your own `~/.tmux.conf` (Mark).
 - 2026-12-28: tmux sends focus events to programs, for Claude Code focus
   tracking and vim. Images (`allow-passthrough`) and Shift+Enter
   (`extended-keys`) are not on for now (Mark).
