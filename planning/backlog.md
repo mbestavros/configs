@@ -22,8 +22,6 @@ waits for him.
    ([research](research/2026-12-26-provisioning.md#1-setup-on-this-mac)).
    Fix: compare only the commits that change installed paths, with no
    process in the greeting. A design is needed first.
-2. [P14](reviews/2026-12-27-prompt.md#p14-async-may-replace-the-beta-streaming): research `async`
-   and the oh-my-posh session cache files.
 
 ## Blocked
 
