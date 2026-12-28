@@ -636,6 +636,10 @@ def main():
     c = dict(answers)
     for arg in args.set:
         set_answer(c, arg)
+    for key, _, _, cond in QUESTIONS:
+        if cond and not cond(c) and any(a.startswith(key + "=") for a in args.set):
+            section("Note")
+            note(f"{key} has no effect with the other answers. The answers file keeps it.")
     if not args.set and not shutil.which("oh-my-posh"):
         die("oh-my-posh is not installed. The previews need it.")
     if current != built:

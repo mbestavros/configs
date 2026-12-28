@@ -186,6 +186,17 @@ test_tool_reads_utf8_in_another_locale() {
   teardown
 }
 
+test_set_of_a_key_with_no_effect_gives_a_note() {
+  setup
+  need "$PY" || { teardown; return; }
+  printf 'y\n' | tool --set bg=c240
+  check 'grep -q "bg has no effect" "$T/out"' "no note for a key with no effect"
+  check 'grep -q "\"bg\": \"c240\"" "$T/repo/$ANSWERS"' "the answer was not written"
+  printf 'y\n' | tool --set style=classic --set bg=c234
+  check '! grep -q "has no effect" "$T/out"' "a note for a key with an effect"
+  teardown
+}
+
 test_set_writes_both_files() {
   setup
   need "$PY" || { teardown; return; }
