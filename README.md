@@ -104,6 +104,7 @@ exec zsh                       # load it in this shell
 - `./setup.sh prompt` needs `python3` and oh-my-posh. Its menu can preview another file, show the themes that come with oh-my-posh, and start a test shell with a config. With no input, it shows the preview and stops.
 - The install and doctor warn when oh-my-posh cannot read `zsh/oh-my-posh.json`. oh-my-posh then shows its default prompt with `CONFIG PARSE ERROR`.
 - Keep the Nerd Font glyphs as `\uXXXX` escapes in the JSON, so that no editor drops them.
+- `zsh/oh-my-posh.marks.json` adds the prompt marks (OSC 133) to the config, so that tmux can jump between prompts (`previous-prompt`). The module loads it in each shell that did not load the Ghostty zsh integration. That integration adds its own marks.
 
 - Set `PROMPT_THEME=none` in `install.conf` to turn it off.
 - If `~/.zshrc` or `~/.zshrc.local` loads another prompt (powerlevel10k, an oh-my-zsh theme, starship, or oh-my-posh), the module does not load its own.

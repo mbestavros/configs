@@ -69,7 +69,10 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
   by hand. `tools/prompt.py` (`./setup.sh prompt`) only previews configs
   and the bundled themes, and writes nothing. There is no wizard. Doctor
   and the install warn when oh-my-posh cannot read the config (Mark,
-  [0006](proposals/0006-prompt-by-hand.md) Q1).
+  [0006](archive/proposals/0006-prompt-by-hand.md) Q1).
+- 2026-12-28: The prompt adds OSC 133 marks only in a shell with no Ghostty
+  zsh integration. That integration adds its own marks, and they would
+  double (Mark, [0006](archive/proposals/0006-prompt-by-hand.md) F1).
 - 2026-12-27: `PROMPT_THEME`, default `oh-my-posh`, turns the prompt on.
   The module skips it when `~/.zshrc` loaded another prompt (Mark).
 - 2026-12-27: On macOS, the zsh module puts Homebrew on `PATH` from the

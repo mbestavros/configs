@@ -96,6 +96,24 @@ test_narrow_terminal_hides_time_and_host() {
   teardown
 }
 
+# The marks config is the prompt config plus shell_integration, and nothing else.
+test_marks_config_adds_only_the_prompt_marks() {
+  setup
+  need "$PY" oh-my-posh || { teardown; return; }
+  oh-my-posh config export -c "$T/repo/$CONFIG" --format json >"$T/base.json" 2>&1
+  (cd / && oh-my-posh config export -c "$T/repo/zsh/oh-my-posh.marks.json" --format json) >"$T/marks.json" 2>&1
+  "$PY" -I -c '
+import json, sys
+base, marks = (json.load(open(f, encoding="utf-8")) for f in sys.argv[1:])
+print("marks: %s; base: %s; rest equal: %s" % (marks.get("shell_integration"), base.get("shell_integration"),
+      {k: v for k, v in marks.items() if k != "shell_integration"} == base))
+' "$T/base.json" "$T/marks.json" >"$T/out" 2>&1
+  check 'grep -qx "marks: True; base: None; rest equal: True" "$T/out"' "the marks config differs from the prompt config"
+  oh-my-posh print primary -c "$T/repo/zsh/oh-my-posh.marks.json" --shell zsh --pwd "$T" >"$T/out" 2>&1
+  check 'grep -q "133;A" "$T/out"' "no prompt mark from the marks config"
+  teardown
+}
+
 test_preview_of_a_file() {
   setup
   need "$PY" oh-my-posh || { teardown; return; }

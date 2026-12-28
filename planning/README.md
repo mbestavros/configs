@@ -23,9 +23,7 @@ and [AGENTS.md](../AGENTS.md) describe the layout and the installer.
 
 Open proposals only.
 
-| ID | Title | Status |
-|---|---|---|
-| [0006](proposals/0006-prompt-by-hand.md) | Make the oh-my-posh config the source of the prompt | in-progress |
+None open.
 
 ## Reviews
 

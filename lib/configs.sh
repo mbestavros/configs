@@ -587,10 +587,10 @@ prompt_report() {
     row "Missing" "oh-my-posh"
     row "Install with" "$cmd"
     note "New shells load it after you install it. Set PROMPT_THEME=none to turn it off."
-  elif omp_reads "$REPO_DIR/zsh/oh-my-posh.json"; then
+  elif omp_reads "$REPO_DIR/zsh/oh-my-posh.json" && omp_reads "$REPO_DIR/zsh/oh-my-posh.marks.json"; then
     row "Installed" "oh-my-posh"
   else
-    row "Installed" "oh-my-posh, but it cannot read zsh/oh-my-posh.json"
+    row "Installed" "oh-my-posh, but it cannot read the prompt config"
     prompt_config_check
   fi
 }
@@ -607,11 +607,14 @@ omp_reads() {
   case $out in *"CONFIG PARSE ERROR"*) return 1 ;; esac
 }
 
-# prompt_config_check: warn when oh-my-posh cannot read zsh/oh-my-posh.json.
+# prompt_config_check: warn when oh-my-posh cannot read a prompt config.
 prompt_config_check() {
+  local f
   in_list zsh "$ACTIVE" && [ "$PROMPT_THEME" = oh-my-posh ] && command -v oh-my-posh >/dev/null || return 0
-  omp_reads "$REPO_DIR/zsh/oh-my-posh.json" && return 0
-  warn "oh-my-posh $(oh-my-posh version 2>/dev/null) cannot read zsh/oh-my-posh.json. Fix the file, or upgrade oh-my-posh. Run: oh-my-posh config export -c zsh/oh-my-posh.json"
+  for f in zsh/oh-my-posh.json zsh/oh-my-posh.marks.json; do
+    omp_reads "$REPO_DIR/$f" ||
+      warn "oh-my-posh $(oh-my-posh version 2>/dev/null) cannot read $f. Fix the file, or upgrade oh-my-posh. Run: oh-my-posh config export -c $f"
+  done
 }
 
 # ---App configs---

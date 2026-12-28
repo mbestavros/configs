@@ -12,9 +12,6 @@ waits for him.
   git aliases in its shell history first. The steps are in the repo README,
   "Remove oh-my-zsh and powerlevel10k". Done on the headless Mac on
   2026-12-27.
-- Test [0006](proposals/0006-prompt-by-hand.md#phase-2-features-accepted-f1-and-f4)
-  F1 in a local Ghostty window: the marks of oh-my-posh and Ghostty double.
-  See the Next note of phase 2 step 1.
 
 ## Ready
 

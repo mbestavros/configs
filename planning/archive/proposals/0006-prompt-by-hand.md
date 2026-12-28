@@ -1,7 +1,9 @@
+> Archived 2026-12-28. Not current. Current design: [research/2026-12-26-prompt.md](../../research/2026-12-26-prompt.md), section 8.
+
 # 0006: Make the oh-my-posh config the source of the prompt
 
-Status: in-progress (2026-12-28). Read when: you add an oh-my-posh feature to the prompt, or you change `tools/prompt.py`.
-Context: the prompt review, P4 to P6 and Q1. Research: [2026-12-26-prompt.md](../research/2026-12-26-prompt.md), sections 6, 8, and 9. History: [0005](../archive/proposals/0005-prompt-tool.md), [prompt review](../archive/reviews/2026-12-27-prompt.md).
+Status: done (2026-12-28). Read when: you add an oh-my-posh feature to the prompt, or you change `tools/prompt.py`.
+Context: the prompt review, P4 to P6 and Q1. Research: [2026-12-26-prompt.md](../../research/2026-12-26-prompt.md), sections 6, 8, and 9. History: [0005](0005-prompt-tool.md), [prompt review](../reviews/2026-12-27-prompt.md).
 
 ## Problem
 
@@ -50,7 +52,7 @@ Remove: the questions, `build()`, the answers file, `--check`, `--print`, `--set
 
 Checks:
 
-- The install already runs `oh-my-posh config export` on the config and warns when it fails. Doctor gets the same check in place of `prompt_answers_check`. oh-my-posh exits 0 for a file that it cannot parse, so the check also looks for `CONFIG PARSE ERROR` in the export ([research](../research/2026-12-26-prompt.md#8-marks-prompt)). Doctor gives oh-my-posh a temp cache, so that it changes nothing in `HOME`.
+- The install already runs `oh-my-posh config export` on the config and warns when it fails. Doctor gets the same check in place of `prompt_answers_check`. oh-my-posh exits 0 for a file that it cannot parse, so the check also looks for `CONFIG PARSE ERROR` in the export ([research](../../research/2026-12-26-prompt.md#8-marks-prompt)). Doctor gives oh-my-posh a temp cache, so that it changes nothing in `HOME`.
 - `tests/prompt_test.sh` renders the repo config, left and right, with status 0 and 1, and fails on an error. This replaces the combination test of P7. The git and job count tests stay.
 
 Phase 2 features are edits of `zsh/oh-my-posh.json` only.
@@ -69,12 +71,12 @@ Phase 2 features are edits of `zsh/oh-my-posh.json` only.
 2. [x] Tests in `tests/prompt_test.sh`: remove the tests of the answers and the write; add the render test of the repo config, a preview of a FILE argument, a test that the gallery defaults come from the config, and a test that doctor warns for a config that oh-my-posh cannot parse. Run the three test files with both Pythons and shellcheck.
 3. [x] Documents: README "Prompt" and Layout, AGENTS.md (commands, the rule on `zsh/oh-my-posh.json`), decisions.md (zsh module), research section 8, the review status of P5 and P6.
 
-### Phase 2: features (accepted: F1 and F4)
+### Phase 2: features (done: F1 and F4)
 
 One commit each, in `zsh/oh-my-posh.json` only. Each commit adds a test that the exported config has the key, and updates section 8 of the research.
 
-1. [ ] F1 `shell_integration`. Also check for double marks in Ghostty with its own integration. If the marks double, stop and find a fix before the commit.
-   Next (2026-12-28): the tmux part works. **Tested** with tmux 3.8a on a temp socket and the key in a copy of the config: `previous-prompt` moved the cursor from line 13 to 11 to 7. Without the key, the cursor did not move. With the key, oh-my-posh puts `133;D` and `133;A` in the prompt text, and `133;C` in preexec. Ghostty's zsh integration (**Read**, `src/shell-integration/zsh/ghostty-integration` on main, 2026-12-28) adds `133;A;cl=line` before PS1 and `133;B` after it in each precmd. It does not check for marks from another tool, and no setting turns off only its marks. So a local Ghostty shell gets two sets of marks. Shells over SSH and in tmux do not load the Ghostty integration. Not tested: if the double marks cause a visible problem. Ghostty is not installed on the headless Mac. Waits for Mark: test in Ghostty, or choose the fallback (the marks only when the Ghostty integration is not loaded).
+1. [x] F1 `shell_integration`. Also check for double marks in Ghostty with its own integration. If the marks double, stop and find a fix before the commit.
+   Result: the marks doubled (**Read**: the Ghostty integration adds its own marks and does not check for others). Mark chose the fallback on 2026-12-28. `zsh/oh-my-posh.marks.json` extends `zsh/oh-my-posh.json` and adds only `shell_integration`. `zsh/prompt.zsh` loads it unless the Ghostty integration set `_ghostty_state`. Ghostty sets that variable from its `.zshenv`, before `.zshrc`, and does not export it, so shells in tmux do not see it. **Tested** with tmux 3.8a on a temp socket through `zsh/prompt.zsh`: `previous-prompt` moved the cursor from line 13 to 11; with `_ghostty_state` set, it did not move.
 2. [x] F4 `min_width` on the time and session segments. Mark gives the width (`oh-my-posh get width` in the iPad SSH client).
 
 ### Phase 3: review items (done)

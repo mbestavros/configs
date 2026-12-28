@@ -251,8 +251,13 @@ test_prompt_loads_oh_my_posh() {
   PATH="$T/bin:$PATH" run --modules zsh --set GREETING=0
   check 'grep -q "Installed  *oh-my-posh" "$T/out"' "installed oh-my-posh not reported"
   check '[ "$(omp_zsh "print -r -- \$PROMPT")" = "omp-prompt" ]' "oh-my-posh prompt not loaded"
-  check '[ "$(cat "$T/omp-config")" = "$HOME/.config/mbconfigs/zsh/oh-my-posh.json" ]' "wrong config path"
-  check '[ -f "$HOME/.config/mbconfigs/zsh/oh-my-posh.json" ]' "config not copied"
+  check '[ "$(cat "$T/omp-config")" = "$HOME/.config/mbconfigs/zsh/oh-my-posh.marks.json" ]' "wrong config path"
+  check '[ -f "$HOME/.config/mbconfigs/zsh/oh-my-posh.json" ] && [ -f "$HOME/.config/mbconfigs/zsh/oh-my-posh.marks.json" ]' "config not copied"
+  # The Ghostty zsh integration sets _ghostty_state from .zshenv, before .zshrc.
+  printf 'typeset -gi _ghostty_state=0\n' >"$HOME/.zshenv"
+  omp_zsh true
+  check '[ "$(cat "$T/omp-config")" = "$HOME/.config/mbconfigs/zsh/oh-my-posh.json" ]' "a second set of prompt marks with the Ghostty integration"
+  rm "$HOME/.zshenv"
   run --modules zsh --set GREETING=0 --set PROMPT_THEME=none
   check '[ "$(omp_zsh "print -r -- \$PROMPT")" != "omp-prompt" ]' "PROMPT_THEME=none loaded the prompt"
   check '! grep -q "^Prompt" "$T/out"' "prompt reported with PROMPT_THEME=none"
