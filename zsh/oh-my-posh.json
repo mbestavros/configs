@@ -13,15 +13,13 @@
           "style": "diamond",
           "foreground": "p:os_fg",
           "background": "p:os_bg",
-          "template": " {{ if .WSL }}WSL {{ end }}{{ .Icon }} ",
-          "leading_diamond": ""
+          "template": " {{ if .WSL }}WSL {{ end }}{{ .Icon }} "
         },
         {
           "type": "path",
           "style": "powerline",
           "foreground": "p:path_fg",
           "background": "p:path_bg",
-          "template": " {{ .Path }} ",
           "options": {
             "style": "powerlevel",
             "max_width": 80
@@ -73,8 +71,7 @@
           "background": "p:slow",
           "template": " {{ .FormattedMs }} \uf252 ",
           "options": {
-            "threshold": 3000,
-            "style": "austin"
+            "threshold": 3000
           },
           "powerline_symbol": "\ue0ba",
           "invert_powerline": true
@@ -105,7 +102,6 @@
           "template": "{{ if .Venv }} \ue73c {{ .Venv }} {{ end }}",
           "options": {
             "display_mode": "environment",
-            "fetch_virtual_env": true,
             "home_enabled": true
           },
           "powerline_symbol": "\ue0ba",
@@ -139,10 +135,6 @@
           "foreground": "p:text_on_color",
           "background": "p:time_bg",
           "template": " {{ .CurrentDate | date .Format }} \uf017 ",
-          "options": {
-            "time_format": "15:04:05"
-          },
-          "trailing_diamond": "",
           "min_width": 110
         }
       ],

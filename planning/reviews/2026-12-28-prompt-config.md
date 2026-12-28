@@ -49,7 +49,7 @@ script, and the Python 3.9 rule and its CI step go away.
 | ID | Problem | Severity | Evidence | State |
 |---|---|---|---|---|
 | C1 | The first prompt line wraps when it does not fit | Medium | Tested | Open |
-| C2 | Six keys have no effect | Low | Tested | Open |
+| C2 | Six keys have no effect | Low | Tested | Fixed |
 | C3 | The tool copies `oh-my-posh print preview` | Low | Tested | Open, Q1 |
 | C4 | The theme gallery is 60% of the tool | Low | Measured | Open, Q1 |
 
