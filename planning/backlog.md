@@ -13,9 +13,6 @@ waits for him.
   git aliases in its shell history first. The steps are in the repo README,
   "Remove oh-my-zsh and powerlevel10k". Done on the headless Mac on
   2026-12-27.
-- Answer Q2 of the
-  [prompt config review](reviews/2026-12-28-prompt-config.md#c5-a-long-path-is-wider-than-a-narrow-terminal):
-  keep the path `max_width` at 80, or set 40.
 
 ## Ready
 

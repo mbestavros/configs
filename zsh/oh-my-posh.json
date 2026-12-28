@@ -24,7 +24,20 @@
             "style": "powerlevel",
             "max_width": 80
           },
-          "powerline_symbol": "\ue0bc"
+          "powerline_symbol": "\ue0bc",
+          "min_width": 110
+        },
+        {
+          "type": "path",
+          "style": "powerline",
+          "foreground": "p:path_fg",
+          "background": "p:path_bg",
+          "options": {
+            "style": "powerlevel",
+            "max_width": 30
+          },
+          "powerline_symbol": "\ue0bc",
+          "max_width": 109
         },
         {
           "type": "git",

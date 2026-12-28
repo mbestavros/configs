@@ -125,6 +125,45 @@ print(max(len(line) for line in text.split("\n")))' "$T/out")
   teardown
 }
 
+# Below 110 columns, a narrow copy of the path segment shortens a long path,
+# so that the left part fits at width 62 (the iPad at half width).
+test_long_path_is_short_on_a_narrow_terminal() {
+  setup
+  need python3 oh-my-posh || { teardown; return; }
+  deep="$T/first-folder/second-folder/third-folder/fourth-folder"
+  mkdir -p "$deep"
+  for w in 62 125; do
+    oh-my-posh print primary -c "$T/repo/$CONFIG" --shell zsh --pwd "$deep" -w "$w" >"$T/out.$w" 2>&1
+  done
+  cat "$T/out.62" "$T/out.125" >"$T/out"
+  max=$(python3 -I -c '
+import re, sys
+text = re.sub(r"\x1b\[[0-9;]*m|%[{}]", "", open(sys.argv[1], encoding="utf-8").read())
+print(max(len(line) for line in text.split("\n")))' "$T/out.62")
+  check '[ "$max" -le 62 ]' "a prompt line is $max columns at width 62"
+  check '! grep -q "third-folder" "$T/out.62"' "the path is not short at width 62"
+  check 'grep -q "first-folder/second-folder/third-folder/fourth-folder" "$T/out.125"' "the path is short at width 125"
+  teardown
+}
+
+# The two path segments differ only in their width keys.
+test_path_segments_differ_only_in_width() {
+  setup
+  need python3 || { teardown; return; }
+  python3 -I -c '
+import json, sys
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+paths = [s for b in cfg["blocks"] for s in b["segments"] if s["type"] == "path"]
+def rest(s):
+    s = dict(s, options={k: v for k, v in s["options"].items() if k != "max_width"})
+    return {k: v for k, v in s.items() if k not in ("min_width", "max_width")}
+print("paths: %d; same: %s; widths: %s" % (len(paths), all(rest(p) == rest(paths[0]) for p in paths),
+      [(p.get("min_width"), p.get("max_width"), p["options"]["max_width"]) for p in paths]))
+' "$T/repo/$CONFIG" >"$T/out" 2>&1
+  check 'grep -qx "paths: 2; same: True; widths: \[(110, None, 80), (None, 109, 30)\]" "$T/out"' "the path segments differ"
+  teardown
+}
+
 test_doctor_warns_when_oh_my_posh_cannot_read_the_config() {
   setup
   need oh-my-posh || { teardown; return; }

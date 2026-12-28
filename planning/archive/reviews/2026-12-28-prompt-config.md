@@ -1,7 +1,9 @@
+> Archived 2026-12-28. Not current. Current design: [research/2026-12-26-prompt.md](../../research/2026-12-26-prompt.md), section 8.
+
 # Review: the prompt config and the preview tool (2026-12-28)
 
-Status: open. Read when: you answer Q2 (C5), or you change
-`zsh/oh-my-posh.json` or `tools/prompt.sh`.
+Status: closed. Read when: you need the reasons for the prompt config
+or `tools/prompt.sh`.
 
 Scope: `zsh/oh-my-posh.json`, `zsh/oh-my-posh.marks.json`,
 `zsh/prompt.zsh`, `tools/prompt.py`, `tools/prompt-shell.sh`, at commit
@@ -49,7 +51,7 @@ script, and the Python 3.9 rule and its CI step go away.
 | ID | Problem | Severity | Evidence | State |
 |---|---|---|---|---|
 | C1 | The first prompt line wraps when it does not fit | Medium | Tested | Fixed |
-| C5 | A long path is wider than a narrow terminal | Low | Tested | Open, Q2 |
+| C5 | A long path is wider than a narrow terminal | Low | Tested | Fixed: two path segments |
 | C2 | Six keys have no effect | Low | Tested | Fixed |
 | C3 | The tool copies `oh-my-posh print preview` | Low | Tested | Fixed: option C |
 | C4 | The theme gallery is 60% of the tool | Low | Measured | Fixed: option C |
@@ -165,6 +167,16 @@ shorter path on a wide terminal for no wrap on a narrow one.
 Q2 for Mark: keep 80 (a rare wrap on the iPad at half width), or set 40
 (longer paths are shortened everywhere)? `mapped_locations` (see below)
 also makes known paths shorter.
+
+Answer (Mark, 2026-12-28): neither. A segment `max_width` hides the
+segment above a terminal width, the opposite of `min_width`. So the
+config has two path segments: the full one (`max_width` 80 in its
+options) with `min_width: 110`, and a copy with `max_width: 30` in its
+options and `max_width: 109`. Only one shows at each width, at the same
+threshold as the time and user@host. **Tested**: in 288 renders, only
+the 32 of long paths at width 62 change. A test checks that the two
+segments differ only in the width keys. `maps` does not help here: the
+session segment is hidden below 110.
 
 ## Not defects: features to consider
 
