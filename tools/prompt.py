@@ -381,11 +381,14 @@ def width():
 
 
 def render(path, kind="primary"):
-    out = subprocess.run(
+    r = subprocess.run(
         ["oh-my-posh", "print", kind, "-c", path, "--shell", "zsh", "--escape=false",
          "-w", str(width()), "--status", "0", "--job-count", "1", "--pwd", CWD],
-        cwd=CWD, env=ENV, capture_output=True, encoding="utf-8").stdout
-    return OSC.sub("", out).replace("%{", "").replace("%}", "").replace("%%", "%")
+        cwd=CWD, env=ENV, capture_output=True, encoding="utf-8")
+    if r.returncode or (kind == "primary" and not r.stdout.strip()):
+        err = (r.stderr.strip().splitlines() or [f"exit code {r.returncode}"])[0]
+        return f"{D}(no preview: oh-my-posh print {kind} failed: {err}){R}\n"
+    return OSC.sub("", r.stdout).replace("%{", "").replace("%}", "").replace("%%", "%")
 
 
 def show_file(path, cmd="git status", only_current=False):

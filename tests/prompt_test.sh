@@ -197,6 +197,17 @@ test_set_of_a_key_with_no_effect_gives_a_note() {
   teardown
 }
 
+test_preview_shows_a_render_error() {
+  setup
+  need "$PY" || { teardown; return; }
+  mkdir "$T/bin"
+  printf '#!/bin/sh\necho "render broke" >&2\nexit 3\n' >"$T/bin/oh-my-posh"
+  chmod +x "$T/bin/oh-my-posh"
+  PATH="$T/bin:$PATH" py "print(prompt.render('$T/repo/$CONFIG'))" >"$T/out" 2>&1
+  check 'grep -q "no preview: oh-my-posh print primary failed: render broke" "$T/out"' "no message for a render error"
+  teardown
+}
+
 test_set_writes_both_files() {
   setup
   need "$PY" || { teardown; return; }
