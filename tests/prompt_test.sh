@@ -101,6 +101,18 @@ test_preview_ignores_the_session_of_the_shell() {
   teardown
 }
 
+test_previews_write_one_session_file() {
+  setup
+  need "$PY" oh-my-posh || { teardown; return; }
+  py "
+for _ in range(3):
+    prompt.render('$T/repo/$CONFIG')
+prompt.render('$T/repo/$CONFIG', 'right')" >"$T/out" 2>&1
+  n=$(find "$HOME" -name 'zsh.*.omp.cache' | wc -l)
+  check '[ "$n" -eq 1 ]' "the previews wrote $n oh-my-posh session files"
+  teardown
+}
+
 # Each value of each answer at least once, and a fixed random sample. Each
 # config renders with no error, with status 0 and 1, on the left and right.
 test_answer_combinations_render() {

@@ -27,8 +27,10 @@ FEATURES = os.path.join(CACHE, "cache", "theme-features.json")
 BACKUP = os.path.join(CACHE, "oh-my-posh.json.bak")
 CWD = os.getcwd()
 # With the POSH_ variables of a running shell, oh-my-posh renders that shell's config, not -c.
+# With no session, each render writes a new file to ~/.cache/oh-my-posh. A session of the tool
+# with no init has no config of its own.
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("POSH_")}
-ENV.update(XDG_CACHE_HOME=os.path.join(CACHE, "cache"))
+ENV.update(XDG_CACHE_HOME=os.path.join(CACHE, "cache"), POSH_SESSION_ID="mbconfigs-prompt")
 ANSWERS_FILE = "zsh/oh-my-posh.answers.json"
 CONFIG_FILE = "zsh/oh-my-posh.json"
 HEADER = f"Built by tools/prompt.py from {ANSWERS_FILE}. Run ./setup.sh prompt to change it."
