@@ -90,7 +90,8 @@
           ],
           "foreground_templates": [
             "{{ if .Error }}p:error_text{{ end }}"
-          ]
+          ],
+          "min_width": 40
         },
         {
           "type": "executiontime",
@@ -102,7 +103,8 @@
             "threshold": 3000
           },
           "powerline_symbol": "\ue0ba",
-          "invert_powerline": true
+          "invert_powerline": true,
+          "min_width": 40
         },
         {
           "type": "text",
@@ -111,7 +113,8 @@
           "background": "p:segment_dark",
           "template": "{{ if gt .Jobs 0 }} \uf013 {{ .Jobs }} {{ end }}",
           "powerline_symbol": "\ue0ba",
-          "invert_powerline": true
+          "invert_powerline": true,
+          "min_width": 40
         },
         {
           "type": "text",
@@ -120,7 +123,8 @@
           "background": "p:segment_dark",
           "template": "{{ if .Env.DIRENV_DIR }} direnv {{ end }}",
           "powerline_symbol": "\ue0ba",
-          "invert_powerline": true
+          "invert_powerline": true,
+          "min_width": 40
         },
         {
           "type": "python",
@@ -133,7 +137,8 @@
             "home_enabled": true
           },
           "powerline_symbol": "\ue0ba",
-          "invert_powerline": true
+          "invert_powerline": true,
+          "min_width": 40
         },
         {
           "type": "nix-shell",
@@ -142,7 +147,8 @@
           "background": "p:env_bg",
           "template": "{{ if ne .Type \"unknown\" }} nix {{ .Type }} {{ end }}",
           "powerline_symbol": "\ue0ba",
-          "invert_powerline": true
+          "invert_powerline": true,
+          "min_width": 40
         },
         {
           "type": "session",

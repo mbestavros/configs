@@ -110,6 +110,21 @@ print("marks: %s; base: %s; rest equal: %s" % (marks.get("shell_integration"), b
   teardown
 }
 
+# Below 40 columns, the right part hides, so that it does not take a line of
+# its own. The prompt character still shows the status by its color.
+test_right_part_hides_below_40_columns() {
+  setup
+  need oh-my-posh || { teardown; return; }
+  for w in 39 40; do
+    SSH_CONNECTION="10.0.0.1 1 10.0.0.2 22" oh-my-posh print primary -c "$T/repo/$CONFIG" --shell zsh --pwd / \
+      -w "$w" --status 1 --execution-time 65000 --job-count 2 >"$T/out.$w" 2>&1
+  done
+  cat "$T/out.39" "$T/out.40" >"$T/out"
+  check '! grep -q -e "✘" -e "·" "$T/out.39" && grep -q "❯" "$T/out.39"' "a right part at width 39"
+  check 'grep -q "✘ 1" "$T/out.40"' "no status at width 40"
+  teardown
+}
+
 # When the left and right parts do not fit on one line, the right part goes
 # to a line of its own. The terminal does not wrap the line.
 test_right_part_breaks_when_the_line_does_not_fit() {
