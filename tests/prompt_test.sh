@@ -208,6 +208,34 @@ test_preview_shows_a_render_error() {
   teardown
 }
 
+# A fake oh-my-posh that logs each theme it reads. It cannot read bad.omp.json.
+test_theme_cache_checks_the_version() {
+  setup
+  need "$PY" || { teardown; return; }
+  mkdir "$T/bin" "$T/themes"
+  : >"$T/themes/good.omp.json"
+  : >"$T/themes/bad.omp.json"
+  echo 1.0 >"$T/version"
+  cat >"$T/bin/oh-my-posh" <<FAKE
+#!/bin/sh
+case \$1 in
+  --version) cat "$T/version" ;;
+  config) echo "\$4" >>"$T/reads"; case \$4 in *bad*) exit 1 ;; *) echo '{"blocks": []}' ;; esac ;;
+esac
+FAKE
+  chmod +x "$T/bin/oh-my-posh"
+  read_themes() { PATH="$T/bin:$PATH" py "print(sorted(prompt.theme_features('$T/themes')))" >"$T/out" 2>&1; }
+  read_themes
+  check 'grep -q "^\[.good.omp.json.\]$" "$T/out"' "wrong themes"
+  check '[ "$(wc -l <"$T/reads")" -eq 2 ]' "the first run did not read the two themes"
+  read_themes
+  check '[ "$(wc -l <"$T/reads")" -eq 2 ]' "the cache was not used with a theme that fails"
+  echo 2.0 >"$T/version"
+  read_themes
+  check '[ "$(wc -l <"$T/reads")" -eq 4 ]' "the cache was used after a new oh-my-posh version"
+  teardown
+}
+
 test_set_writes_both_files() {
   setup
   need "$PY" || { teardown; return; }

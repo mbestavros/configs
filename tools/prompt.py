@@ -708,13 +708,16 @@ def features(cfg):
 
 
 def theme_features(themes):
+    """The traits of each theme that oh-my-posh can read. A theme that fails is null in the cache."""
     names = sorted(n for n in os.listdir(themes) if ".omp." in n)
+    version = subprocess.run(["oh-my-posh", "--version"], env=ENV, capture_output=True,
+                             encoding="utf-8").stdout.strip()
     try:
         with open(FEATURES, encoding="utf-8") as f:
             cached = json.load(f)
-        if sorted(cached) == names:
-            return cached
-    except (OSError, ValueError):
+        if cached.get("version") == version and sorted(cached.get("themes", {})) == names:
+            return {k: v for k, v in cached["themes"].items() if v}
+    except (OSError, ValueError, AttributeError):
         pass
     print(f"{D}Reading {len(names)} themes once...{R}")
     out = {}
@@ -723,13 +726,12 @@ def theme_features(themes):
                            env=ENV, capture_output=True, encoding="utf-8")
         try:
             out[n] = features(json.loads(r.stdout))
-        except ValueError:
+        except (ValueError, AttributeError):
             out[n] = None
-    out = {k: v for k, v in out.items() if v}
     os.makedirs(os.path.dirname(FEATURES), exist_ok=True)
     with open(FEATURES, "w", encoding="utf-8") as f:
-        json.dump(out, f)
-    return out
+        json.dump({"version": version, "themes": out}, f)
+    return {k: v for k, v in out.items() if v}
 
 
 FILTERS = [
