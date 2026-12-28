@@ -25,7 +25,9 @@ TRY = os.path.join(CACHE, "try.json")
 FILTER = os.path.join(CACHE, "gallery-filter.json")
 FEATURES = os.path.join(CACHE, "cache", "theme-features.json")
 CWD = os.getcwd()
-ENV = dict(os.environ, XDG_CACHE_HOME=os.path.join(CACHE, "cache"), MBC_JOBS="1")
+# With the POSH_ variables of a running shell, oh-my-posh renders that shell's config, not -c.
+ENV = {k: v for k, v in os.environ.items() if not k.startswith("POSH_")}
+ENV.update(XDG_CACHE_HOME=os.path.join(CACHE, "cache"), MBC_JOBS="1")
 ANSWERS_FILE = "zsh/oh-my-posh.answers.json"
 CONFIG_FILE = "zsh/oh-my-posh.json"
 HEADER = f"Built by tools/prompt.py from {ANSWERS_FILE}. Run ./setup.sh prompt to change it."

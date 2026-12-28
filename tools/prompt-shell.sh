@@ -20,4 +20,6 @@ eval "$(oh-my-posh init zsh --config "$OMP_TEST_CONFIG")"
 
 [[ -r ~/.config/mbconfigs/zsh/init.zsh ]] && source ~/.config/mbconfigs/zsh/init.zsh
 RC
+# Start a new oh-my-posh session, not the session of this shell.
+for v in $(env | sed -n 's/^\(POSH_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 ZDOTDIR=$dir exec zsh -i

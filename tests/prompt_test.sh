@@ -81,6 +81,26 @@ test_real_oh_my_posh_reads_the_built_config() {
   teardown
 }
 
+# py CODE: run python code with tools/prompt.py of the copy imported as prompt.
+py() {
+  (cd "$T" && "$PY" -I -B -c "import sys; sys.path.insert(0, '$T/repo/tools'); import prompt
+$1")
+}
+
+test_preview_ignores_the_session_of_the_shell() {
+  setup
+  need "$PY" oh-my-posh || { teardown; return; }
+  for n in AAA BBB; do
+    printf '{"version": 4, "blocks": [{"type": "prompt", "alignment": "left", "segments": [{"type": "text", "style": "plain", "template": "%s"}]}]}\n' "$n" >"$T/$n.json"
+  done
+  POSH_SESSION_ID=$(oh-my-posh init zsh --config "$T/AAA.json" --print 2>/dev/null | sed -n 's/.*POSH_SESSION_ID="\([^"]*\)".*/\1/p')
+  check '[ -n "$POSH_SESSION_ID" ]' "no session from oh-my-posh init"
+  POSH_SESSION_ID=$POSH_SESSION_ID POSH_CONFIG="$T/AAA.json" POSH_SHELL=zsh \
+    py "print(prompt.render('$T/BBB.json'))" >"$T/out" 2>&1
+  check 'grep -q BBB "$T/out"' "the preview shows the config of the session, not the choice"
+  teardown
+}
+
 test_set_writes_both_files() {
   setup
   need "$PY" || { teardown; return; }
