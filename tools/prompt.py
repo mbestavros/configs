@@ -24,6 +24,7 @@ PREVIEW = os.path.join(CACHE, "preview.json")
 TRY = os.path.join(CACHE, "try.json")
 FILTER = os.path.join(CACHE, "gallery-filter.json")
 FEATURES = os.path.join(CACHE, "cache", "theme-features.json")
+BACKUP = os.path.join(CACHE, "oh-my-posh.json.bak")
 CWD = os.getcwd()
 # With the POSH_ variables of a running shell, oh-my-posh renders that shell's config, not -c.
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("POSH_")}
@@ -585,15 +586,18 @@ def write_files(repo, c, current, current_answers, force=False):
     if not yes(f"Write {CONFIG_FILE} and the answers?"):
         print("Nothing was changed.")
         return 0
+    backup = force and current is not None
+    if backup:
+        os.makedirs(CACHE, exist_ok=True)
+        with open(BACKUP, "w", encoding="utf-8") as f:
+            f.write(current)
     for name, text in ((CONFIG_FILE, new), (ANSWERS_FILE, new_answers)):
-        path = os.path.join(repo, name)
-        if os.path.exists(path):
-            shutil.copy2(path, path + ".bak")
-        with open(path, "w", encoding="utf-8") as f:
+        with open(os.path.join(repo, name), "w", encoding="utf-8") as f:
             f.write(text)
     section("Written")
-    row(CONFIG_FILE, f"backup in {CONFIG_FILE}.bak")
-    row(ANSWERS_FILE, f"backup in {ANSWERS_FILE}.bak")
+    note(f"{CONFIG_FILE} and {ANSWERS_FILE}")
+    if backup:
+        note(f"The hand edit is in {BACKUP}")
     section("Next")
     note("Install the prompt:  ./setup.sh configs")
     note("Load it here:        exec zsh")

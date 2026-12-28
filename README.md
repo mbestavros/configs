@@ -101,8 +101,8 @@ exec zsh                   # load it in this shell
 ```
 
 - `zsh/oh-my-posh.answers.json` holds your choices. It is the source of the prompt. The tool builds `zsh/oh-my-posh.json` from it. Do not edit `zsh/oh-my-posh.json` by hand.
-- The tool changes only these two files in the repo, with a `.bak` copy of each. Commit them to use the prompt on other machines.
-- If `zsh/oh-my-posh.json` has a hand edit, the tool shows it and asks before it overwrites it. Doctor and CI report a config that does not match the answers.
+- The tool changes only these two files in the repo. Commit them to use the prompt on other machines.
+- If `zsh/oh-my-posh.json` has a hand edit, the tool shows it and asks before it overwrites it. It keeps a copy of the hand edit in `~/.cache/mbconfigs-prompt/oh-my-posh.json.bak`. Doctor and CI report a config that does not match the answers.
 - The menu can also show the themes that come with oh-my-posh, for ideas, and start a test shell with the new prompt. The gallery writes nothing.
 - For scripts: `tools/prompt.py --check`, `--print`, and `--set KEY=VALUE`. See `tools/prompt.py --help`.
 

@@ -211,14 +211,13 @@ test_preview_shows_a_render_error() {
 test_set_writes_both_files() {
   setup
   need "$PY" || { teardown; return; }
-  cp "$T/repo/$CONFIG" "$T/config.orig"
-  cp "$T/repo/$ANSWERS" "$T/answers.orig"
+  rm -f "$T/repo/zsh/"*.bak
   printf 'y\n' | tool --set time=null --set spacing=false
   check 'grep -q "\"time\": null" "$T/repo/$ANSWERS"' "time not written"
   check 'grep -q "\"spacing\": false" "$T/repo/$ANSWERS"' "spacing not written"
   check '! grep -q "\"type\": \"time\"" "$T/repo/$CONFIG"' "the config still has a time segment"
-  check 'cmp -s "$T/repo/$CONFIG.bak" "$T/config.orig"' "no backup of the config"
-  check 'cmp -s "$T/repo/$ANSWERS.bak" "$T/answers.orig"' "no backup of the answers"
+  check '! ls "$T/repo/zsh/"*.bak >/dev/null 2>&1' "a backup in the repo"
+  check '! ls "$XDG_CACHE_HOME/mbconfigs-prompt/"*.bak >/dev/null 2>&1' "a backup with no hand edit"
   check 'grep -q "./setup.sh configs" "$T/out"' "next commands not shown"
   tool --check; rc=$?
   check '[ $rc = 0 ]' "the written files do not match"
@@ -241,6 +240,7 @@ test_set_with_no_answer_changes_nothing() {
 test_hand_edit_is_not_overwritten() {
   setup
   need "$PY" || { teardown; return; }
+  rm -f "$T/repo/zsh/"*.bak
   hand_edit
   before=$(snapshot)
   printf 'y\ny\n' | tool --set time=null
@@ -248,7 +248,8 @@ test_hand_edit_is_not_overwritten() {
   check 'grep -q "final_space" "$T/out"' "the hand edit was not shown"
   printf 'o\ny\n' | tool --set time=null
   check 'grep -q "\"final_space\": true" "$T/repo/$CONFIG"' "overwrite kept the hand edit"
-  check 'grep -q "\"final_space\": false" "$T/repo/$CONFIG.bak"' "no backup of the hand edit"
+  check 'grep -q "\"final_space\": false" "$XDG_CACHE_HOME/mbconfigs-prompt/oh-my-posh.json.bak"' "no backup of the hand edit"
+  check '! ls "$T/repo/zsh/"*.bak >/dev/null 2>&1' "a backup in the repo"
   teardown
 }
 
