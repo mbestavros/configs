@@ -146,6 +146,37 @@ print(max(len(line) for line in text.split("\n")))' "$T/out.62")
   teardown
 }
 
+# Folders in ~/source show short names: src, then the owner (mb and u for
+# two owners), then the rest. The rule does not depend on the user name.
+test_source_folders_have_short_names() {
+  setup
+  need python3 oh-my-posh || { teardown; return; }
+  bad=0
+  while read -r pwd want; do
+    for w in 125 62; do
+      got=$(oh-my-posh print primary -c "$T/repo/$CONFIG" --shell zsh --plain --pwd "$pwd" -w "$w" 2>&1 |
+        python3 -I -c '
+import re, sys
+line = sys.stdin.read().replace("%{", "").replace("%}", "").split("\n")[0]
+print(line.split("\ue0bc")[1].strip())')
+      if [ "$got" != "$want" ]; then
+        bad=$((bad + 1))
+        printf '%s at %s: %s, not %s\n' "$pwd" "$w" "$got" "$want" >>"$T/out"
+      fi
+    done
+  done <<'PATHS'
+/Users/someone/source src
+/home/someone/source src
+/Users/someone/source/mbestavros mb
+/Users/someone/source/mbestavros/configs mb/configs
+/home/someone/source/untracked/mixfeed u/mixfeed
+/Users/someone/source/acme/widget acme/widget
+/Users/someone/source/mbestavros2/x mbestavros2/x
+PATHS
+  check '[ "$bad" = 0 ]' "a folder in ~/source has the wrong short name"
+  teardown
+}
+
 # The two path segments differ only in their width keys.
 test_path_segments_differ_only_in_width() {
   setup

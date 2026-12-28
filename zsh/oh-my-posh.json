@@ -22,7 +22,14 @@
           "background": "p:path_bg",
           "options": {
             "style": "powerlevel",
-            "max_width": 80
+            "max_width": 80,
+            "mapped_locations_regex_expand": true,
+            "mapped_locations": {
+              "re:^/(?:Users|home)/[^/]+/source(/|$)": "src$1",
+              "re:^/(?:Users|home)/[^/]+/source/([^/]+)": "$1",
+              "re:^/(?:Users|home)/[^/]+/source/mbestavros(/|$)": "mb$1",
+              "re:^/(?:Users|home)/[^/]+/source/untracked(/|$)": "u$1"
+            }
           },
           "powerline_symbol": "\ue0bc",
           "min_width": 110
@@ -34,7 +41,14 @@
           "background": "p:path_bg",
           "options": {
             "style": "powerlevel",
-            "max_width": 30
+            "max_width": 30,
+            "mapped_locations_regex_expand": true,
+            "mapped_locations": {
+              "re:^/(?:Users|home)/[^/]+/source(/|$)": "src$1",
+              "re:^/(?:Users|home)/[^/]+/source/([^/]+)": "$1",
+              "re:^/(?:Users|home)/[^/]+/source/mbestavros(/|$)": "mb$1",
+              "re:^/(?:Users|home)/[^/]+/source/untracked(/|$)": "u$1"
+            }
           },
           "powerline_symbol": "\ue0bc",
           "max_width": 109
