@@ -387,17 +387,18 @@ test_tmux_block_and_user_settings_win() {
   check '[ "$(tmux -S "$sock" show -gv focus-events)" = on ]' "tmux focus events are off"
   check '[ "$(tmux -S "$sock" show -gv status)" = 2 ]' "tmux status area is not two lines"
   check '[ "$(tmux -S "$sock" display -p "#{E:status-format[0]}")" = "#[fill=terminal]" ]' "tmux spacer line is not blank"
-  check 'tmux -S "$sock" display -p "#{E:status-format[1]}" | grep -q "range=user|mbc-position"' "tmux status bar is not on the second line"
-  check 'tmux -S "$sock" list-keys -T root MouseDown1Status | grep -q "set-option -Fg status-position"' "tmux status bar has no position button"
-  check 'tmux -S "$sock" list-keys -T root MouseDown1Status | grep -q "switch-client -t ="' "tmux window click does not select the window"
+  check 'tmux -S "$sock" display -p "#{E:status-format[1]}" | grep -q "range=left"' "tmux status bar is not on the second line"
   check '! tmux -S "$sock" list-keys -T root | grep -q WheelUpStatus' "tmux scroll up over the status area switches windows"
   check '! tmux -S "$sock" list-keys -T root | grep -q WheelDownStatus' "tmux scroll down over the status area switches windows"
-  check 'tmux -S "$sock" show -gv status-right | grep -q "@mbc-host"' "tmux status bar does not use @mbc-host"
-  tmux -S "$sock" set -g @mbc-host "$(printf 'h%.0s' $(seq 60))"
-  check 'tmux -S "$sock" display -p "#{E:status-format[1]}" | grep -q "range=user|mbc-position"' "tmux position button is cut with a long host name"
-  check '! tmux -S "$sock" display -p "#{E:status-format[1]}" | grep -q "hhhhhhhhhhhhhhhhhhhhh"' "tmux long host name is not trimmed"
-  tmux -S "$sock" set -g status-position top
-  check 'tmux -S "$sock" display -p "#{E:status-format[0]}" | grep -q "range=user|mbc-position"' "tmux status bar is not on the first line at the top"
+  check '[ "$(tmux -S "$sock" list-keys -T root MouseDown1Status | grep -c "switch-client -t =")" = 1 ]' "tmux window click does not select the window"
+  for k in c '"' % R B; do
+    check 'tmux -S "$sock" list-keys -N -T prefix "$k" | grep -q "mbc: "' "tmux key $k has no mbc note"
+  done
+  # Run the command of prefix B. A detached session has no client to press it.
+  tmux -S "$sock" list-keys -T prefix B | sed 's/^bind-key *-T prefix B *//' >"$T/key-b"
+  tmux -S "$sock" source-file "$T/key-b"
+  check '[ "$(tmux -S "$sock" show -gv status-position)" = top ]' "tmux prefix B did not move the status bar to the top"
+  check 'tmux -S "$sock" display -p "#{E:status-format[0]}" | grep -q "range=left"' "tmux status bar is not on the first line at the top"
   check '[ "$(tmux -S "$sock" display -p "#{E:status-format[1]}")" = "#[fill=terminal]" ]' "tmux spacer line is not next to the panes at the top"
   tmux -S "$sock" source-file "$HOME/.tmux.conf"
   check 'tmux -S "$sock" show -gv @mbc-status-bar | grep -q status-left' "tmux reload lost the status bar"

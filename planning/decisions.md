@@ -87,16 +87,20 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
   panes, then the bar on a gray background. The colors use the 256-color
   palette, not true color (Mark).
 - 2026-12-28: The status bar can be at the bottom (default) or the top. The
-  spacer line is always between the bar and the panes. An arrow at the right
-  end of the bar moves it. The click sets `status-position` for the server,
-  and a reload keeps it. To start at the top, set `status-position top` in
-  your own `~/.tmux.conf` (Mark).
+  spacer line is always between the bar and the panes. `prefix B` moves it.
+  The key sets `status-position` for the server, and a reload keeps it. To
+  start at the top, set `status-position top` in your own `~/.tmux.conf`
+  (Mark).
 - 2026-12-28: tmux sends focus events to programs, for Claude Code focus
   tracking and vim. Images (`allow-passthrough`) and Shift+Enter
   (`extended-keys`) are not on for now (Mark).
 - 2026-12-28: A scroll over the status area does not switch windows. iPad
   touch scrolling switched windows when it reported wheel events on the
   status rows. A click on a window name still selects it (Mark).
+- 2026-12-31: A key binding replaces the arrow button on the status bar. The
+  button needed a click range and its own click handler, and a long host
+  name cut it off. Each key binding of the repo has a note that starts with
+  "mbc:". `prefix ?` lists the notes, and `/mbc` finds them (Mark).
 
 ## CI
 

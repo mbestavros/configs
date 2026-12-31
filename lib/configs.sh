@@ -540,7 +540,7 @@ dotfile_blocks() {
     remove_block vim "$VIMRC"
   fi
   if in_list tmux "$ACTIVE"; then
-    set_block tmux "$TMUX_CONF" top '#' 644 "$(printf 'source-file -q "%s/tmux/tmux.conf"\nbind R source-file "%s" \\; display-message "Config reloaded"' "$MBC_DIR" "$TMUX_CONF")"
+    set_block tmux "$TMUX_CONF" top '#' 644 "$(printf 'source-file -q "%s/tmux/tmux.conf"\nbind -N "mbc: Reload the tmux config" R source-file "%s" \\; display-message "Config reloaded"' "$MBC_DIR" "$TMUX_CONF")"
   else
     remove_block tmux "$TMUX_CONF"
   fi
