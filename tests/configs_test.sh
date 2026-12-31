@@ -392,6 +392,10 @@ test_tmux_block_and_user_settings_win() {
   check 'tmux -S "$sock" list-keys -T root MouseDown1Status | grep -q "switch-client -t ="' "tmux window click does not select the window"
   check '! tmux -S "$sock" list-keys -T root | grep -q WheelUpStatus' "tmux scroll up over the status area switches windows"
   check '! tmux -S "$sock" list-keys -T root | grep -q WheelDownStatus' "tmux scroll down over the status area switches windows"
+  check 'tmux -S "$sock" show -gv status-right | grep -q "@mbc-host"' "tmux status bar does not use @mbc-host"
+  tmux -S "$sock" set -g @mbc-host "$(printf 'h%.0s' $(seq 60))"
+  check 'tmux -S "$sock" display -p "#{E:status-format[1]}" | grep -q "range=user|mbc-position"' "tmux position button is cut with a long host name"
+  check '! tmux -S "$sock" display -p "#{E:status-format[1]}" | grep -q "hhhhhhhhhhhhhhhhhhhhh"' "tmux long host name is not trimmed"
   tmux -S "$sock" set -g status-position top
   check 'tmux -S "$sock" display -p "#{E:status-format[0]}" | grep -q "range=user|mbc-position"' "tmux status bar is not on the first line at the top"
   check '[ "$(tmux -S "$sock" display -p "#{E:status-format[1]}")" = "#[fill=terminal]" ]' "tmux spacer line is not next to the panes at the top"

@@ -5,10 +5,6 @@ waits for him.
 
 ## Needs Mark
 
-- Find why the macOS CI job does not start. Since 2026-12-27, it stays
-  queued, runs no step, and stops after 15 minutes. The Ubuntu job passes
-  (also for 33a6551 on 2026-12-28). Check the GitHub Actions minutes and
-  the `macos-latest` runner for the repo.
 - Remove oh-my-zsh and powerlevel10k from each other machine. Check the
   git aliases in its shell history first. The steps are in the repo README,
   "Remove oh-my-zsh and powerlevel10k". Done on the headless Mac on
