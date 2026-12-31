@@ -102,6 +102,12 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
   button needed a click range and its own click handler, and a long host
   name cut it off. Each key binding of the repo has a note that starts with
   "mbc:". `prefix ?` lists the notes, and `/mbc` finds them (Mark).
+- 2026-12-31: tmux is a default module. Its settings are safe on each
+  machine and each SSH client. tmux finds true color for each client:
+  VVTerm and Ghostty (`xterm-ghostty`) get true color, and WebSSH
+  (`xterm-256color`) gets 256 colors. Mark tested both clients. `mouse on`
+  stays on everywhere: it scrolls the pane history, selects panes and
+  windows, and resizes panes (Mark).
 
 ## CI
 
@@ -121,7 +127,7 @@ Do not propose these again unless the reason no longer applies.
 
 | Idea | Reason | Date |
 |---|---|---|
-| True color in the tmux module | It broke font rendering in the iPad SSH client. Keep `screen-256color`. | 2026-12-26 |
+| An RGB override for `xterm-256color` in tmux | It broke font rendering in the iPad SSH client, most likely WebSSH. tmux finds true color for each client by itself. | 2026-12-31 |
 | Start tmux on SSH login | The iPad SSH client config already does this. | 2026-12-26 |
 | A separate `--status` flag (0001) | Merged into 0004 as `setup.sh doctor`. | 2026-12-26 |
 | A `curl \| bash` install | Mark clones the repo by hand. | 2026-12-26 |

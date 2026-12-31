@@ -118,6 +118,8 @@ test_check_finds_each_difference() {
 
 test_settings_prints_resolved_values() {
   setup
+  engine settings
+  check 'grep -qx "MODULES=zsh\\\\ git\\\\ vim\\\\ tmux" "$T/out"' "default modules are not zsh git vim tmux"
   run --modules "zsh git"
   engine settings --set GREETING=0
   check 'grep -qx "MODULES=zsh\\\\ git" "$T/out"' "saved modules not printed"
@@ -385,6 +387,7 @@ test_tmux_block_and_user_settings_win() {
   check '[ "$(tmux -S "$sock" show -gv mouse)" = on ]' "tmux did not load the repo config"
   check '[ "$(tmux -S "$sock" show -gv history-limit)" = 1234 ]' "repo tmux config overrode the user value"
   check '[ "$(tmux -S "$sock" show -gv focus-events)" = on ]' "tmux focus events are off"
+  check '! tmux -S "$sock" show -s terminal-overrides | grep -q RGB' "tmux forces true color, which breaks WebSSH"
   check '[ "$(tmux -S "$sock" show -gv status)" = 2 ]' "tmux status area is not two lines"
   check '[ "$(tmux -S "$sock" display -p "#{E:status-format[0]}")" = "#[fill=terminal]" ]' "tmux spacer line is not blank"
   check 'tmux -S "$sock" display -p "#{E:status-format[1]}" | grep -q "range=left"' "tmux status bar is not on the second line"

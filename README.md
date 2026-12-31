@@ -58,11 +58,11 @@ A step that is done prints one line. A step that needs action shows its state an
 
 `doctor` changes nothing. It shows the commit that is installed, each installed file that is out of date, and each dotfile block that would change. Then it checks the prerequisites, the packages, the login shell, the git name and email, the SSH key, and the GitHub login. It exits 0 when each step is done and 1 when a step needs action or a required tool is missing.
 
-To see what other settings would change, give them to doctor, for example `./setup.sh doctor --modules "zsh git vim tmux"`.
+To see what other settings would change, give them to doctor, for example `./setup.sh doctor --modules "zsh git vim tmux ssh"`.
 
 ## Choose what to install
 
-Default modules: `zsh git vim`. Opt-in modules: `tmux ssh ssh-agent ghostty zed vscode skills`.
+Default modules: `zsh git vim tmux`. Opt-in modules: `ssh ssh-agent ghostty zed vscode skills`. A saved `install.conf` keeps its module list, so a machine that installed before tmux was a default gets it only with `--modules`.
 
 ```sh
 ./setup.sh configs --modules "zsh git vim ssh ssh-agent"

@@ -50,7 +50,7 @@ BACKED_UP=0
 # ---Defaults---
 XDG=${XDG_CONFIG_HOME:-$HOME/.config}
 MBC_DIR=${MBC_DIR:-$XDG/mbconfigs}
-MODULES="zsh git vim"
+MODULES="zsh git vim tmux"
 # setup.sh reads these. The engine checks them and keeps them in install.conf.
 # An empty BREW_GROUPS means that setup did not ask yet.
 # shellcheck disable=SC2034

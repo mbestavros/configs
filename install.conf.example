@@ -19,7 +19,7 @@ MBC_DIR="$HOME/.config/mbconfigs"
 #   zed        Copy the Zed settings if none exist
 #   vscode     Copy the VS Code settings if none exist
 #   skills     Link the agent skills in skills/ into each SKILL_DIRS folder
-MODULES="zsh git vim"
+MODULES="zsh git vim tmux"
 
 # packages: the Brewfile groups on macOS. core is always on. desktop adds
 # Ghostty and a Nerd Font. Empty: setup asks once and saves the answer.

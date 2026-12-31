@@ -42,7 +42,7 @@ the choices of each machine.
 |---|---|---|---|
 | Packages (macOS) | `core` group: zsh, the zsh plugins, oh-my-posh, tmux, vim, gh | `desktop` group: Ghostty, a Nerd Font | `BREW_GROUPS` |
 | Packages (Fedora) | `packages/fedora.txt` | None | None |
-| Config modules | `zsh git vim` | `tmux ssh ssh-agent ghostty zed vscode skills` | `MODULES` |
+| Config modules | `zsh git vim tmux` | `ssh ssh-agent ghostty zed vscode skills` | `MODULES` |
 | Setup steps | All six | Mark can skip each step | `SKIP_STEPS` |
 
 Settings for one machine go outside the repo:
