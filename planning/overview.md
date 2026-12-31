@@ -33,6 +33,42 @@ The setup has a light touch. Each design must follow these rules:
 - Remember the answers, so that the next run asks fewer questions.
 - Change the system only when Mark runs a script. Shell startup reads state only.
 
+## What goes where
+
+The repo splits its parts on three axes. `install.conf` in `MBC_DIR` keeps
+the choices of each machine.
+
+| Axis | Default | Opt-in | Setting |
+|---|---|---|---|
+| Packages (macOS) | `core` group: zsh, the zsh plugins, oh-my-posh, tmux, vim, gh | `desktop` group: Ghostty, a Nerd Font | `BREW_GROUPS` |
+| Packages (Fedora) | `packages/fedora.txt` | None | None |
+| Config modules | `zsh git vim` | `tmux ssh ssh-agent ghostty zed vscode skills` | `MODULES` |
+| Setup steps | All six | Mark can skip each step | `SKIP_STEPS` |
+
+Settings for one machine go outside the repo:
+
+| Settings | Place |
+|---|---|
+| Modules, groups, paths, switches | `install.conf`, or a file for `--config` |
+| More packages | `~/.Brewfile.local` (macOS only) |
+| zsh | `~/.zshrc.local`. It loads after the repo files and before the prompt. |
+| git, tmux, vim | Lines in the dotfile after the block. The block is at the top, so these lines win. |
+| ssh | `SSH_KEY`. ssh uses the first value that it finds, so the block at the top wins over later lines. |
+| Ghostty, Zed, VS Code | The copied file. Setup copies it only if none exists. After that, the machine owns it. |
+| macOS or Linux | `zsh/os/darwin.zsh` and `zsh/os/linux.zsh`. The zsh module selects the file. |
+
+Rules for a new part:
+
+- A default part must be safe on each machine. It checks for its tool and
+  does nothing when the tool is missing. It does not depend on a key, an
+  account, a display, or a client device.
+- A part that depends on one of these is opt-in: a module, a package group,
+  or a setting with a safe default.
+- A personal habit, such as an alias, can be a default part when it acts
+  only when Mark uses it.
+- A setting for one machine goes in a place from the table above, not in
+  the repo.
+
 ## Non-goals
 
 - Manage the full state of a system, as nix-darwin or Ansible do.
