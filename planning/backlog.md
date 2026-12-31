@@ -12,11 +12,7 @@ waits for him.
 
 ## Ready
 
-1. B1: The greeting line shows after a commit that changes only files that
-   the install does not copy, such as `planning/`. Found on 2026-12-26
-   ([research](research/2026-12-26-provisioning.md#1-setup-on-this-mac)).
-   Fix: compare only the commits that change installed paths, with no
-   process in the greeting. A design is needed first.
+None.
 
 ## Blocked
 

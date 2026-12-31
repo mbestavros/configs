@@ -23,9 +23,10 @@ propose an idea.
 - 2026-12-26: Setup asks a second time before each `sudo` command. A no to
   that question skips the step. `--yes` works only with `configs` and
   `uninstall`.
-- 2026-12-26: The greeting shows only the commit check. It reads files and
-  starts no process. Add a saved doctor result later only if the check
-  does not find enough (Mark).
+- 2026-12-31: The greeting does not check for changes that are not
+  installed. `./setup.sh doctor` finds them. The commit check in the
+  greeting (2026-12-26) also reported commits that change only files that
+  the install does not copy, such as `planning/` (Mark).
 - 2026-12-26: Setup does not download and run scripts. It installs from
   package managers with lists in the repo, from Apple's installers, and
   from packages with a checked signature. Mark may run an official install
