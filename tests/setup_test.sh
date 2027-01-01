@@ -266,6 +266,21 @@ test_sudo_asks_a_second_time() {
   teardown
 }
 
+test_login_shell_through_a_linked_folder() {
+  setup
+  # /bin links to /usr/bin on Fedora, so getent shows another path.
+  mkdir -p "$T/real"; : > "$T/real/zsh"; chmod +x "$T/real/zsh"; ln -s real "$T/link"
+  printf '%s\n' "$T/link/zsh" > "$T/state/shell"; printf '%s\n' "$T/real/zsh" >> "$T/shells"
+  setup_sh doctor --set LOGIN_SHELL="$T/real/zsh"
+  check 'grep -q "shell  *done" "$T/out"' "a linked folder was not the login shell"
+  # A linked file is another shell.
+  mkdir "$T/other"; ln -s ../real/zsh "$T/other/zsh"
+  printf '%s\n' "$T/other/zsh" > "$T/state/shell"
+  setup_sh doctor --set LOGIN_SHELL="$T/real/zsh"
+  check 'grep -q "shell  *needs action" "$T/out"' "a linked file counted as the login shell"
+  teardown
+}
+
 test_login_shell_setting() {
   setup
   [ -x /bin/zsh ] || { skip "/bin/zsh does not exist"; teardown; return; }
@@ -334,6 +349,12 @@ test_packages_on_fedora() {
   check '[ ! -e "$T/state/dnf.log" ] && [ ! -e "$T/state/sudo.log" ]' "setup ran dnf"
   check 'grep -q "packages  *skipped" "$T/out"' "step not skipped"
   rm "$T/bin/dnf"
+  # Hide a real dnf: link the system tools except dnf.
+  if command -v dnf >/dev/null; then
+    mkdir "$T/sys"
+    find /usr/bin /bin -mindepth 1 -maxdepth 1 ! -name dnf -exec sh -c 'ln -s "$@" "$0" 2>/dev/null' "$T/sys" {} +
+    export PATH="$T/bin:$T/sys"
+  fi
   setup_sh doctor
   check 'grep -q "packages  *skipped: no package list for this system" "$T/out"' "other Linux not skipped"
   teardown

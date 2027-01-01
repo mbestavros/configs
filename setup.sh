@@ -326,10 +326,18 @@ login_shell() {
   esac
 }
 
+# The path with its folder resolved, so that /bin/zsh and /usr/bin/zsh match
+# where /bin links to /usr/bin. It keeps a link to a file, such as Homebrew's zsh.
+canon_path() {
+  local d
+  d=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) || { printf '%s' "$1"; return; }
+  printf '%s/%s' "${d%/}" "$(basename "$1")"
+}
+
 check_shell() {
   local sh
   sh=$(login_shell)
-  if [ "$sh" = "$LOGIN_SHELL" ]; then STATUS="$LOGIN_SHELL is the login shell"
+  if [ "$sh" = "$LOGIN_SHELL" ] || { [ -n "$sh" ] && [ "$(canon_path "$sh")" = "$(canon_path "$LOGIN_SHELL")" ]; }; then STATUS="$LOGIN_SHELL is the login shell"
   elif [ -z "$sh" ]; then STATUS="cannot read the login shell"; return 1
   else STATUS="the login shell is $sh, not $LOGIN_SHELL"; return 1
   fi

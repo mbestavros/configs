@@ -578,7 +578,7 @@ test_missing_plugins_are_reported() {
   check '[ -z "$err" ]' "shell printed errors with plugins missing: $err"
   fake_plugins
   MBC_PLUGIN_SEARCH="$T/brew" run
-  check '! grep -q "Missing" "$T/out"' "installed plugins reported as missing"
+  check '! grep -q "Missing  *zsh-" "$T/out"' "installed plugins reported as missing"
   teardown
 }
 

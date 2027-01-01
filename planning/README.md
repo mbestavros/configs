@@ -17,13 +17,17 @@ and [AGENTS.md](../AGENTS.md) describe the layout and the installer.
 | [decisions.md](decisions.md) | Changing a rule of the installer; proposing an idea (check Not planned) |
 | [research/2026-12-26-provisioning.md](research/2026-12-26-provisioning.md) | Installing software in setup; the zsh stack; other provisioning tools |
 | [research/2026-12-26-prompt.md](research/2026-12-26-prompt.md) | Changing the zsh prompt or `tools/prompt.sh`; Mark's oh-my-posh prompt; starship as the fallback |
+| [research/2027-01-01-fedora-audit.md](research/2027-01-01-fedora-audit.md) | A Fedora machine: what applies, and the findings F1 to F15 with where each is tracked |
 | archive/ | Only for the history or the reason of a decision |
 
 ## Proposals
 
 Open proposals only.
 
-None open.
+| ID | Title | Status |
+|---|---|---|
+| [0007](proposals/0007-app-configs.md) | Decide who owns an app config, and make Ghostty OS-specific | proposed |
+| [0008](proposals/0008-remember-modules.md) | Remember the module choices: a guided module question and an update command | proposed |
 
 ## Reviews
 
