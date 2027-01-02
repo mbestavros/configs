@@ -667,6 +667,24 @@ test_saved_module_list_and_the_override() {
   teardown
 }
 
+test_saved_unknown_module_is_dropped_with_a_warning() {
+  setup
+  run --modules "zsh git"
+  sed -i.bak 's/^MODULES=.*/MODULES=zsh\\ oldmodule\\ git/' "$HOME/.config/mbconfigs/install.conf"
+  check 'grep -q "^MODULES=zsh.*oldmodule" "$HOME/.config/mbconfigs/install.conf"' "the test did not write the bad name"
+  engine check
+  check '! grep -q "ERROR" "$T/out" && grep -q "saved module list names oldmodule" "$T/out"' "a saved list with an old name stops check"
+  run
+  check 'grep -q "saved module list names oldmodule" "$T/out"' "no warning for the old name"
+  check '! grep -q "^MODULES=.*oldmodule" "$HOME/.config/mbconfigs/install.conf"' "the install saved the old name again"
+  check 'grep -qF "MODULES=zsh\ git" "$HOME/.config/mbconfigs/install.conf"' "the install did not save the kept modules"
+  run
+  check '! grep -q "oldmodule" "$T/out"' "the warning came back after the install saved the list"
+  check '! engine install --modules "zsh oldmodule"' "a command line name that is not a module was accepted"
+  check 'grep -q "unknown module: oldmodule" "$T/out"' "no error for a command line name"
+  teardown
+}
+
 test_modules_seen_is_saved_and_checked() {
   setup
   run --modules zsh --set "MODULES_SEEN=zsh git ssh-agent"

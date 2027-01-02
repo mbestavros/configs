@@ -103,4 +103,5 @@ None.
 - 2027-01-01: `update` does not pull. Mark pulls the repo by hand. `update` says when the clone is behind. (Mark, Q2)
 - 2027-01-01: No `--add-module` or `--remove-module` for now. Mark changes the modules in the question. (Mark, Q3)
 - 2027-01-01: The first run preselects only the four default modules. The question shows a hint for each app module that it finds. The hint must stay simple: a table of three apps. (Mark, Q4, option c)
+- 2027-01-02: A saved module list that names a module that no longer exists does not stop the commands. The engine drops the name and warns, and the next install saves the cleaned list. A name on the command line is still an error. Found in a staff review: a renamed module, or a move between tables (0007 moves Ghostty), would have stopped `doctor` and `update` until Mark edited `install.conf` by hand. (Claude)
 - 2027-01-02: Mark accepted the design and all phases. (Mark)

@@ -153,6 +153,17 @@ elif [ -r "$MBC_DIR/install.conf" ]; then
   . "$MBC_DIR/install.conf"
   SAVED_CONF=1
 fi
+# A saved list can name a module that the table no longer has (a rename, or a
+# move between tables). Drop it with a warning, so that the saved file does not
+# stop each command. The next install saves the cleaned list. A name on the
+# command line is still an error (see the check below).
+kept=""
+for m in $MODULES; do
+  if in_list "$m" "$KNOWN_MODULES"; then kept="${kept:+$kept }$m"
+  else warn "The saved module list names $m, which is not a module now. Dropped it."
+  fi
+done
+MODULES=$kept
 # The saved module list, to say when a command line option replaces it.
 SAVED_MODULES=$MODULES
 apply_overrides
