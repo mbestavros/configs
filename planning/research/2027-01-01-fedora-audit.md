@@ -48,4 +48,4 @@ Fedora 44 Workstation, GNOME on Wayland. Clone at `570bc74`. Nothing is installe
 - A real `./setup.sh configs` run on Fedora: this audit only previewed.
 - Loading the tmux, vim, and zsh configs on Fedora. tmux 3.8 is the same version as on the Mac, so tmux is a low risk.
 - The repo prompt on Fedora (oh-my-posh is missing).
-- Whether Ghostty rewrites its own config file, and whether Zed and VS Code keep comments when they rewrite theirs.
+- Whether Ghostty rewrites its own config file, and whether VS Code keeps comments when it rewrites its file. Zed: tested 2027-01-02 (see [0007](../proposals/0007-app-configs.md)). It changes only the value that the user changes, and it keeps the comments.

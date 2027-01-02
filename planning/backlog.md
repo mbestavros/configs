@@ -35,7 +35,7 @@ waits for him.
 
 In this order. Mark accepted the three proposals on 2027-01-02.
 
-1. [0007](proposals/0007-app-configs.md) phase 2 (seeded Zed and VS Code). Phase 1 (layered Ghostty) is done. Phase 2 starts with a test of whether Zed rewrites its file, and a decision with Mark on how much of the table to build.
+1. [0007](proposals/0007-app-configs.md) phase 2 (seeded Zed and VS Code). Phase 1 (layered Ghostty) is done. The Zed test is done (2027-01-02): Zed changes only the value that the user changes, so build the six-row table as planned.
 
 ## Blocked
 
