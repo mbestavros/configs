@@ -1,114 +1,131 @@
-# 0007: Decide who owns an app config, and make Ghostty OS-specific
+# 0007: Two classes of app config: layered Ghostty, and seeded Zed and VS Code
 
-Status: proposed (2027-01-01). Read when: you change `app_configs` or `install_app` in `lib/configs.sh`, a file in `apps/`, or the app row of the "What goes where" table in [overview.md](../overview.md).
-Context: [Fedora audit](../research/2027-01-01-fedora-audit.md), F8 to F12.
+Status: accepted (2027-01-02). Read when: you change `app_configs` or `install_app` in `lib/configs.sh`, a file in `apps/`, or the app row of the "What goes where" table in [overview.md](../overview.md).
+Context: [Fedora audit](../research/2027-01-01-fedora-audit.md), F8 to F12. Related: [0008](0008-remember-modules.md).
 
 ## Problem
 
 The installer copies an app config (Ghostty, Zed, VS Code) only if the target file does not exist. After that, the machine owns the file. [overview.md](../overview.md) states this rule, but no decision records it. `git blame` shows the behavior in the first installer (`403b5bc`, 2026-11-28). Its code comment gives the reason: apps write to their own settings files, so a copy is safer than a link. The overview copied the rule on 2026-12-26 and added "the machine owns it" on 2026-12-31.
 
-The installer has grown since then. The zsh, git, vim, tmux, and ssh modules add a marked block. Each run replaces the block, so these files follow the repo. Only the app configs stay frozen. This costs three things.
+The installer has grown since then. The zsh, git, vim, tmux, and ssh modules add a marked block. Each run replaces the block, so these files follow the repo, and Mark's own lines stay outside it. Only the app configs stay frozen. This costs three things.
 
 | Effect | Example |
 |---|---|
 | Doctor cannot tell a hand edit from a repo update. A file that differs only adds a warning. It never counts as a change, and setup never offers an update. | Zed on Fedora: the local file had one key that the repo lacked. The change moved from the machine to the repo by hand. |
 | One file must serve two systems. | The Ghostty macOS and Linux keybinds are comments. Mark uncomments a set by hand. The Fedora file is the repo file with the Linux block uncommented. |
-| The target name can differ from the name that the app reads. | Ghostty 1.3.1 on Fedora reads `~/.config/ghostty/config`. The installer writes `config.ghostty`, and it skips with a warning when the old name exists. |
+| The installer writes a name that Ghostty reads second. | Ghostty 1.3.1 reads both `config` and `config.ghostty`. It reads `config.ghostty` last, and its values win. **Tested** 2027-01-01 with a temp `XDG_CONFIG_HOME` and `ghostty +show-config`. Mark's Fedora file is `config`. |
 
-Each app differs in what the file allows.
+Two questions decide what is easy to keep: who else writes the file, and whether the format can hold a separate place for local settings.
 
-| App | Format | Include or marked block? | The app rewrites the file? |
+| App | Format | Separate local place? | The app writes the file? |
 |---|---|---|---|
-| Ghostty | `key = value`, `#` comments | Yes. `config-file = ?path` includes a file. A marked block in comments works too. | Not tested. |
-| Zed | JSON with comments | No include. **Not tested**, from its docs. | Yes, on a change in the UI. **Not tested** here. The file has mode 600. |
-| VS Code | JSON with comments | No include. **Not tested**, from its docs. | Yes, on a change in the UI. **Not tested** here. |
+| Ghostty | `key = value`, `#` comments | Yes. `config-file = path` includes a file. **Tested** 2027-01-01: an absolute path, `~`, and a relative path next to the file work. `?` makes a file optional. An included file loads after the file that names it, in order, and wins. | Not tested. |
+| Zed | JSON with comments | No include. **Not tested**; from its docs. | Yes. **Not tested** here. The repo file has keys that look app-made (`favorite_models`, `model_parameters`, `anthropic_retention`). |
+| VS Code | JSON with comments | No include. **Not tested**; from its docs. | Yes. **Not tested** here. |
 
-So the marked block that works for the dotfiles works only for Ghostty.
+So there are two classes. Other programs write some lines of a dotfile too (nvm, cargo, `git config --global`). The marked block already covers that: the repo owns the block, and every other line is Mark's or a tool's.
 
 ## Goals
 
-- One recorded rule for the ownership of each app config.
-- Doctor and the install tell "the repo changed" from "edited on this machine".
-- A file that nobody edited follows the repo. A file that Mark edited stays as it is, until Mark says `--force`.
+- One recorded rule for each class, and each app config in one class.
+- Layered: the repo owns a file or a block, and the user owns a separate place. The repo follows each update with no merge. The user's settings win.
+- Seeded: setup copies the file once and remembers the copy. Doctor tells "the repo changed" from "edited on this machine", and shows the diff in both directions. It never changes an edited file.
 - Ghostty gets its settings for each OS with no hand edit.
 
 ## Non-goals
 
+- A merge of the repo file and a user-edited file. The diff report comes first. Add a merge only if the report shows that Mark does the same manual step again and again. A test on 2027-01-01 with `git merge-file` merged separate lines of the Zed file. It conflicted on adjacent lines in the Ghostty file, and on a re-indented Zed file.
 - A template engine or full file management (chezmoi, Ansible). See [provisioning research](../research/2026-12-26-provisioning.md).
 - A change to the dotfile modules.
-- A split by OS for Zed or VS Code. No setting needs it now. The Ghostty mechanism can serve them later.
+- A split by OS for Zed or VS Code. No setting needs it now.
 - A new Ghostty setting for one OS only, such as `macos-option-as-alt`. It would change how Option works on the Mac. Mark decides that on its own.
+- A machine-specific setting in the repo, such as a font size that depends on the display.
 
 ## Design
 
-### Ownership (Q1)
+### Class 1: layered (Ghostty)
 
-Setup records what it installed. When it copies an app config, it saves the checksum of the written file in `~/.config/mbconfigs/.mbconfigs`, next to the commit. On each run, `install_app` compares three files: the target, the repo source, and the recorded checksum.
+The repo keeps the settings in three files in `apps/ghostty/`: `shared.ghostty`, `darwin.ghostty`, and `linux.ghostty`. The `ghostty` module installs them under `~/.config/mbconfigs/ghostty/`, as the other modules install their fragments. Each install replaces them.
 
-| Target | Repo source | Meaning | Doctor and install |
+The module is a block module. It makes a marked block in `~/.config/ghostty/config.ghostty` (`GHOSTTY_CONFIG`) with the same `set_block` call that the dotfile modules use. The block points to the fragments:
+
+```
+# >>> mbconfigs >>> Managed by mbconfigs setup.sh. Edits in this block are replaced.
+config-file = "/home/markb/.config/mbconfigs/ghostty/shared.ghostty"
+config-file = "/home/markb/.config/mbconfigs/ghostty/linux.ghostty"
+config-file = ?auto/theme.ghostty
+config-file = ?config.local
+# <<< mbconfigs <<<
+```
+
+- The installer picks the OS fragment from `uname -s`, as `VSCODE_SETTINGS` does.
+- `config.local` is the last include, so its values win. The installer never writes it. It is the same kind of thing as `~/.zshrc.local`.
+- The `auto/theme.ghostty` include is in the block, not in `shared.ghostty`. A relative path in an included file is relative to that file. **Tested** 2027-01-02: in a fragment, the include finds nothing; next to the `auto/` folder, it works. The file holds machine state (`theme = Darkside` on Mark's Fedora desktop), so it does not belong in the repo.
+- Ghostty loads the includes after the whole file. A line in `config.ghostty` outside the block is overridden by the repo. The module warns when it finds such a line, and says to move it to `config.local`.
+
+| Part | Lines |
+|---|---|
+| `shared.ghostty` | `cursor-style`, `maximize`, `font-size`, `shell-integration-features`. |
+| `linux.ghostty` | `confirm-close-surface = false` and the six `alt` keybinds. |
+| `darwin.ghostty` | `keybind = cmd+shift+r=new_split:right`. |
+
+Doctor checks the fragments and the block exactly, as it checks a dotfile block. #### The legacy `config` file
+
+Ghostty reads a legacy `config` file before `config.ghostty`, so the repo values override it, and its values are lost where both set a key. On a machine with a `config` file and no `config.local`, setup offers to retire it. It shows each step, and asks once:
+
+1. Compare each setting line of `config` with the lines of the fragments and the block. Ignore comments, blank lines, and the spaces at the ends of a line. A line with the same key and another value is a different line.
+2. Put the lines that the repo lacks into `config.local`. If there are none, make no `config.local`.
+3. Move `config` to the backup folder, so that Ghostty no longer reads it.
+
+A no keeps the file as it is, and doctor reports it each time. If `config.local` already exists, setup does not write to it. It shows the lines and leaves them for Mark. On Mark's Fedora desktop, the file has 12 setting lines, and the repo holds all of them (checked 2027-01-02). The step makes no `config.local`.
+
+### Class 2: seeded (Zed, VS Code)
+
+The installer copies the repo file when the target is missing. It saves a copy of what it wrote, the seed, in `~/.config/mbconfigs/seeds/NAME`. The seed stays when the installer replaces the fragments. On each run, `install_app` compares the target, the repo file (source), and the seed.
+
+| Target | Source | Meaning | Doctor and install |
 |---|---|---|---|
-| Missing | any | New | Copy. |
-| Equals source | equals | Up to date | No change. |
-| Equals the record | differs | The repo changed. Nobody edited the file. | Count as a change. Show the diff. After a yes, replace the file and keep a backup. |
-| Differs from the record, or no record | any | Edited on this machine, or not installed by setup | Warn only. `--force` replaces it, with a backup. |
+| Missing | any | New | Copy, and save the seed. |
+| Equals the source | equals | Up to date | No change. With no seed, save one (adopt the file). |
+| Equals the seed | differs | The repo changed. Nobody edited the file. | Count as a change and show the diff. After a yes, replace the file, keep a backup, and save the new seed. |
+| Differs from the seed | equals the seed | Edited on this machine | A note with the diff of the seed and the file, "these edits may belong in the repo". No change. |
+| Differs from the seed | differs from the seed | Both changed | A warning with both diffs. No change. `--force` replaces the file, with a backup. |
+| Differs, and there is no seed | any | Not installed by setup | Treat as edited: a warning and the diff of the file and the source. `--force` replaces it. |
 
-This keeps "the machine owns an edited file". It makes an unedited file follow the repo. It works for Ghostty, Zed, and VS Code with no include mechanism. The record is part of `.mbconfigs`, which the engine already owns.
-
-### Ghostty by OS (Q2)
-
-The repo keeps three files in `apps/ghostty/`: `config.ghostty` (shared), `config.darwin.ghostty`, and `config.linux.ghostty`. The installer writes the shared file, then the file for the OS (from `uname -s`, as `VSCODE_SETTINGS` does). The written file is one complete config. The record from Q1 holds its checksum. This is the same kind of render as `ssh/config.in`.
-
-| Option | Installed result | Update from the repo | Doctor | Cost |
-|---|---|---|---|---|
-| A: render at install | One file | Yes, with Q1 | Exact, with Q1 | Small change in `app_configs`. |
-| B: include | A main file, plus an OS file that a `config-file = ?` line names | The OS file only | Exact for the OS file only | The main file still copies once. The `config-file` line must be added to the file. |
-| B': marked block | Mark's own file, plus a block that includes shared and OS files under `~/.config/mbconfigs/` | Yes | Exact | Ghostty loads an included file after the whole main file. So repo values override local values. The dotfile modules work the other way. Ghostty then follows the repo like the shell does. |
-| C: keep as is | One file, with comments | No | Weak | None. Each new Linux machine needs a hand edit. |
-
-Recommendation: A with Q1. It keeps one rule for the three app configs, and one installed file that Ghostty reads without help.
-
-Content of the new files, from the Fedora file and the repo:
-
-| File | Lines |
-|---|---|
-| `config.ghostty` | `cursor-style`, `maximize`, `font-size`, `config-file = ?auto/theme.ghostty`, `shell-integration-features`. |
-| `config.darwin.ghostty` | `keybind = cmd+shift+r=new_split:right` (commented today). |
-| `config.linux.ghostty` | `confirm-close-surface = false` and the six `alt` keybinds. |
-
-### File name (Q3)
-
-| Option | Effect |
-|---|---|
-| a: use the existing old-name file | If `config.ghostty` is missing and `config` exists, `config` is the target. With Q1, it has no record, so it counts as edited: a warning, and `--force` replaces it with a backup. |
-| b: keep the warning | As today. Mark sets `GHOSTTY_CONFIG` or moves the file. |
-| c: write `config.ghostty` next to it | Works only if Ghostty reads both names. **Not tested.** |
+An app that rewrites its file makes the file count as edited, and updates stop until Mark decides. That is the safe failure. The report never writes to the repo. The diff is for Mark to judge, because it can hold machine-specific values, and only Mark knows which file gets a line.
 
 ## Alternatives
 
-- Keep the rule and write it in [decisions.md](../decisions.md) (Q1 option 1). It costs nothing, but the weak doctor stays.
+- Keep the rule and write it in [decisions.md](../decisions.md). Costs nothing, but doctor stays weak.
+- A whole-file checksum instead of a seed. It gives the same states, but not the two diffs. A seed costs one small file.
+- A merge for the seeded class. See Non-goals.
+- The user's settings in `config.ghostty` itself, outside the block. Ghostty loads the includes after the whole file, so the repo values would override them. The user's settings go in `config.local`.
+- Ghostty as one file that the installer renders from the shared and OS parts (Q2, option b). It makes a generated file that holds the user's edits, and it needs the seeded logic for a file that the repo can own.
 - A link from the app into `~/.config/mbconfigs`. Rejected in 2026-11-28 (the code comment): the apps write to the file.
-- Marked block for Ghostty only (B'). It splits the rule by app, and it changes the order that decides which value wins.
 
 ## Plan
 
-### Phase 1: ownership record (proposed)
+### Phase 1: layered Ghostty (accepted)
 
-1. [ ] Record the checksum of each copied app config in `.mbconfigs`. Make `install_app` use the table above. Files: `lib/configs.sh`. Not: `setup.sh`. Done when: a copied file shows "no change"; after a repo change, the same file shows an update; after an edit, it shows a warning only.
-2. [ ] Tests in `tests/configs_test.sh`: the four table rows, `--force` with a backup, and an uninstall that keeps the file. Command: `tests/configs_test.sh`, and with `MBC_TEST_BASH=/bin/bash`.
-3. [ ] Documents: `planning/overview.md` (the rule and the app row), `planning/decisions.md` (the rule, with the date), `README.md` (Install, Check this machine), each `apps/*/README.md`.
+1. [ ] Split `apps/ghostty/config.ghostty` into the three files. Install them under `MBC_DIR/ghostty/`. Call `set_block` for `config.ghostty`, with the body above. Files: `lib/configs.sh` (add `ghostty` to the folder list in `copy_files`; `app_configs`), `apps/ghostty/`. Not: the Zed and VS Code paths. Done when: with a fake `uname` for Darwin and for Linux, the block names only the fragment for that OS, and `config.local` comes last.
+2. [ ] The legacy `config` file: the three steps above, after a yes. Done when: a test file with one extra line gives a `config.local` with only that line, and a test file with no extra line gives none. In both, the original is in the backup folder.
+3. [ ] Tests in `tests/configs_test.sh`: both systems, a `config.ghostty` with lines outside the block, uninstall (the block goes, the other lines stay), and the legacy file. A check with the real `ghostty +show-config` (`need ghostty`) that a `config.local` value wins. CI does not install Ghostty, so that check skips there.
+4. [ ] Documents: `apps/ghostty/README.md`, README (Layout, Install), `install.conf.example`, `planning/overview.md`, `planning/decisions.md`.
 
-### Phase 2: Ghostty by OS (proposed)
+### Phase 2: seeded Zed and VS Code (accepted)
 
-1. [ ] Split `apps/ghostty/config.ghostty`. Render it from the shared file and the OS file. Apply Q3. Files: `lib/configs.sh`, `apps/ghostty/`. Not: the Zed and VS Code paths. Done when: with a fake `uname` for Darwin and for Linux, the rendered file has only the lines for that OS.
-2. [ ] Tests in `tests/configs_test.sh`: both systems, the legacy file name, and the update flow from phase 1.
-3. [ ] Documents: `apps/ghostty/README.md` (remove the uncomment step), README Layout, `planning/overview.md`.
+1. [ ] Save the seed, and make `install_app` use the table above for the `zed` and `vscode` modules. Leave `seeds` out of the installed-files check (the `diff -rq -x backups -x .mbconfigs` line), or doctor reports it as an extra folder. `copy_files` replaces only the folders that it names, so `seeds/` stays. Files: `lib/configs.sh`. Done when: each row of the table shows its result in a test.
+2. [ ] Tests in `tests/configs_test.sh`: the six rows, `--force` with a backup, the adopt rule, and uninstall (the seed goes, the user's file stays). Command: `tests/configs_test.sh`, also with `MBC_TEST_BASH=/bin/bash`.
+3. [ ] Documents: `planning/overview.md` (the rule and the app row), `planning/decisions.md`, README (Install, Check this machine), `apps/zed/README.md`, `apps/vscode/README.md`.
 
 ## Open questions
 
-- Q1: Who owns an app config? Options: 1) keep copy-once and record it in decisions; 2) record the installed checksum, so an unedited file follows the repo; 3) as 2, but Ghostty uses a marked block (B'). Recommendation: 2, because it gives doctor real information, it works for all three apps, and it keeps an edited file safe.
-- Q2: How does Ghostty get OS settings? Options: A, B, B', C (see the table). Recommendation: A, with Q1 option 2.
-- Q3: What happens to an old-name `config` file? Options: a, b, c (see the table). Recommendation: a, because Ghostty 1.3.1 on Fedora reads that file now, and a tool that writes a second file beside it might change the result.
+None.
 
 ## Decisions
 
-None yet.
+- 2027-01-01: App configs fall in two classes. Layered: the repo owns a file or a block, the user owns a separate place, and the user's values win (the dotfiles and Ghostty). Seeded: the app writes the file, so setup copies it once, remembers the copy, reports drift in both directions, and changes an edited file only on `--force` (Zed and VS Code). There is no merge for now. (Mark, Q1)
+- 2027-01-02: The repo part of Ghostty reaches the app through a marked block that includes the fragments. It is not one rendered file. (Mark, Q2)
+- 2027-01-02: Setup retires a legacy Ghostty `config` file after a yes. It keeps only the lines that the repo lacks, in `config.local`, and moves the file to the backup folder. It does not rename the file, because a copy of each repo value would pin it. (Mark, Q3, option d)
+- 2027-01-02: The build order is 0009, then 0008, then 0007. 0007 phase 1 uses the module table. (Mark, 0009 Q1)
+- 2027-01-02: Mark accepted the design and all phases. (Mark)

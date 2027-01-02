@@ -1,0 +1,76 @@
+# 0009: Describe each module in one table, with three mechanisms
+
+Status: accepted (2027-01-02). Read when: you add or change an installer module, or you change `lib/configs.sh`.
+Context: [0007](0007-app-configs.md), [0008](0008-remember-modules.md). The steps of "Add an installer module" are in [AGENTS.md](../../AGENTS.md).
+
+## Problem
+
+Each module has its own code in `lib/configs.sh`, and its name is in many places. "Add an installer module" in `AGENTS.md` lists seven places to change. Mark wants the repo to set up a machine in a way that repeats, with no bespoke installer for each tool.
+
+| Repeat | Where | Evidence |
+|---|---|---|
+| The same if/else (`set_block` or `remove_block`) for five modules, differing only in the file, the position, the comment mark, the mode, and the body | `dotfile_blocks` | **Read** |
+| The same five `remove_block` calls for uninstall | the uninstall step | **Read** |
+| A fixed folder list | `copy_files` (`zsh git vim tmux ssh skills`) | **Read** |
+| The module names and help lines, five times | `KNOWN_MODULES`, `usage`, `CONF_KEYS`, `install.conf.example`, the README | **Read** |
+| One `app_configs` branch for each app, and a special case for Ghostty | `app_configs` | **Read** |
+
+What is already shared: `set_block`, `remove_block`, `backup`, `write_file`, the marker checks, and `install_app`. `doctor` and `install` run the same code with `DRY_RUN=1`. So the mechanisms exist. The data about each module is in the code, not in one place.
+
+## Goals
+
+- Each module is one row in a table. A new module of a known kind needs a row, a repo folder, and tests. It needs no new engine code.
+- There are three mechanisms: **block** (a marked block that points to the fragments: zsh, git, vim, tmux, ssh, and Ghostty by [0007](0007-app-configs.md)), **seeded** (Zed and VS Code, by 0007), and **link** (skills).
+- The table feeds the module list, the help text, the question of [0008](0008-remember-modules.md), its hint for an app, and a check that README and `install.conf.example` list each module.
+- No change in behavior. The tests that exist now are the check.
+
+## Non-goals
+
+- A plugin system or a config language. The table is a few lines of shell.
+- A change to the steps of `setup.sh` (`packages`, `shell`, `git`, `ssh`, `github`). They already follow one pattern (`check_`, `plan_`, `details_`, `apply_`).
+- Code for a tool that does not fit one of the three mechanisms. Such a tool stays its own code until a second one needs it.
+
+## Design
+
+The table is text in `lib/modules.sh`, one line for each module, with fields that a `while IFS='|' read` loop splits. It needs no associative array, so it runs on bash 3.2.
+
+| Field | Used by |
+|---|---|
+| `name`, `kind` (`block`, `seeded`, `link`) | The module list, the loop in install, uninstall, and check |
+| `dir` | `copy_files`: the folder of the repo that the module installs |
+| `target` (the setting key, for example `ZSHRC`) | Where the block or the file goes |
+| `position`, `comment`, `mode` | `set_block` (block modules) |
+| `pointer` | A file in the repo folder with the body of the block. The engine replaces `@MBC_DIR@`, `@TARGET@`, and `@OS@`. `ssh/config.in` already does this with `@SSH_KEY@`. |
+| `validate` | The name of the syntax check (`zsh -n`, `tmux source-file -n`, ...). This stays tool-specific code. |
+| `help`, `app` (the command, and on macOS the app name) | The usage text, the question and the hint of 0008 |
+
+What stays as code: the validators, and two renders that are not the same for each module (`ssh/config.in` and the SSH push include of git). Each of them is one named function that the table points to.
+
+## Alternatives
+
+- Keep the code as it is and keep the list in `AGENTS.md`. Each new module costs about seven edits, and a missed one is found only by reading.
+- Generate the code from the table in a build step. Rejected: the repo has no build step.
+- Do 0007 and 0008 first, and the table later. It works, but the question of 0008 and the Ghostty module of 0007 would each add a branch that the table then removes.
+
+## Plan
+
+### Phase 1: the block table (accepted)
+
+1. [ ] Add `lib/modules.sh` with the five block modules. Make `dotfile_blocks`, the uninstall step, and `copy_files` loop over it. Files: `lib/configs.sh`, `lib/modules.sh`. Not: `setup.sh`. Done when: all tests pass with no change in the tests, with `MBC_TEST_BASH=/bin/bash` too, and `doctor --diff` shows the same output as before on a test home.
+2. [ ] Tests: a module that is in the table and not in the README, or the reverse, fails. Files: `tests/configs_test.sh`.
+3. [ ] Documents: `AGENTS.md` ("Add an installer module" gets shorter), `planning/decisions.md`.
+
+### Phase 2: the other two mechanisms (accepted)
+
+1. [ ] Move `seeded` (0007 phase 2) and `link` (skills) into the table. Done when: the tests pass, and `app_configs` and `agent_skills` hold no module name.
+2. [ ] Documents: `AGENTS.md`, README Layout.
+
+## Open questions
+
+None.
+
+## Decisions
+
+- 2027-01-02: Build the table before 0008 and 0007, in the order 0009, 0008, 0007. (Mark, Q1, option a)
+- 2027-01-02: The table is a shell file, `lib/modules.sh`. (Mark, Q2, option a)
+- 2027-01-02: Mark accepted the design and all phases. (Mark)

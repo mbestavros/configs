@@ -10,21 +10,13 @@ waits for him.
   "Remove oh-my-zsh and powerlevel10k". Done on the headless Mac on
   2026-12-27. The Fedora desktop still has both (2027-01-01).
 
-- Answer the questions in [0007](proposals/0007-app-configs.md#open-questions):
-  Q1 who owns an app config, Q2 how Ghostty gets settings for each OS, Q3
-  the old Ghostty file name. Nothing in 0007 starts before you accept it.
-
-- Answer the questions in [0008](proposals/0008-remember-modules.md#open-questions):
-  Q1 the name of the update command, Q2 whether it pulls, Q3 how to add one
-  module, Q4 what the first run preselects. 0008 affects B2 and B5.
-
 - B3: First install on the Fedora desktop. Setup never ran there. Do the
   steps in this order, and stop at the first problem. (1) Install
   oh-my-posh with the official script by hand. (2) Remove oh-my-zsh and
   powerlevel10k from `~/.zshrc`, and take the `fortune` greeting out or set
   `GREETING=0`. (3) `./setup.sh configs --diff`, read it, then install.
-  (4) Check the prompt, tmux, vim, and git in a new shell. The Ghostty and
-  Zed files wait for 0007. Findings: [Fedora audit](research/2027-01-01-fedora-audit.md), F5, F6.
+  (4) Check the prompt, tmux, vim, and git in a new shell. The Ghostty
+  and Zed files wait for 0007, which is the last of the three. Findings: [Fedora audit](research/2027-01-01-fedora-audit.md), F5, F6.
 
 - B4: Decide if the Fedora setup tracks the desktop pieces that it uses:
   a Nerd Font (the Mac `desktop` group has one), the Inter Variable font,
@@ -55,7 +47,13 @@ waits for him.
 
 ## Ready
 
-None.
+In this order. Mark accepted the three proposals on 2027-01-02.
+
+1. [0009](proposals/0009-module-table.md) phase 1, then phase 2: the module table.
+2. [0008](proposals/0008-remember-modules.md) phases 1 to 3: the module question, `./setup.sh update`, new modules.
+3. [0007](proposals/0007-app-configs.md) phases 1 and 2: layered Ghostty, then seeded Zed and VS Code.
+
+0008 affects B2 and B5. Decide them after 0008 phase 1.
 
 ## Blocked
 
