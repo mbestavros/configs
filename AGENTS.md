@@ -44,15 +44,16 @@ The tests use a temporary `HOME`. They do not change the real dotfiles.
 
 ### Add an installer module
 
-Update each of these places. Use the `tmux` module as an example.
+A module that puts a marked block in a file of the user is a block module. Use `tmux` as an example. Update each of these places:
 
-1. `lib/configs.sh`: `KNOWN_MODULES` and the defaults. `setup.sh`: the module list in the `usage` text.
-2. `lib/configs.sh`: `CONF_KEYS` and `PATH_KEYS` for a new path setting. Add the key to the quote check if it goes into a dotfile.
-3. `lib/configs.sh`: a case in `validate` for the new file type.
-4. `lib/configs.sh`: the directory list in `copy_files`, the `set_block` or `install_app` call, and the `remove_block` call in the uninstall step.
-5. `install.conf.example`: the module and its settings.
-6. `README.md`: the module lists and the Layout table.
-7. `tests/configs_test.sh`: install, override, and uninstall tests.
+1. The repo folder `NAME/` with the fragments, and `NAME/block.in`, the body of the block. It can use `@MBC_DIR@` and `@TARGET@` (the file of the user).
+2. `lib/modules.sh`: one row in `BLOCK_MODULES`. `copy_files`, the install, the uninstall, and the check read it. Nothing else in the engine lists the module.
+3. `lib/configs.sh`: a default and `CONF_KEYS` and `PATH_KEYS` for the new path setting, the key in the quote check, and a case in `validate` for the file type. Add a `prepare_NAME` function only if the module needs a step before the block.
+4. `setup.sh`: the module list in the `usage` text.
+5. `install.conf.example` and `README.md` (the module lists and the Layout table). `test_each_module_is_in_the_docs_and_the_repo` fails when a module, its setting, or its `block.in` is missing.
+6. `tests/configs_test.sh`: install, override, and uninstall tests.
+
+The other modules (`ssh-agent`, the app modules, and `skills`) are not block modules yet. They are in `OTHER_MODULES` in `lib/modules.sh`, and their code is in `lib/configs.sh`. See [0009](planning/proposals/0009-module-table.md).
 
 ### Agent skills
 

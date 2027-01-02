@@ -159,7 +159,7 @@ The `skills` module makes the skills in `skills/` available to coding agents. Ea
 | `themes/` | Terminal color schemes | By hand |
 | `Brewfile` | The Homebrew packages (see Packages) | `./setup.sh packages` |
 | `packages/` | The Fedora package list | `./setup.sh packages` |
-| `lib/` | The config engine and the output functions of `setup.sh` | Not installed |
+| `lib/` | The config engine, its module table (`modules.sh`), and the output functions of `setup.sh` | Not installed |
 | `tools/` | The prompt previews, `./setup.sh prompt` (see Prompt) | Not installed |
 | `planning/` | Planned features and designs (see `planning/README.md`) | Not installed |
 

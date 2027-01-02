@@ -7,10 +7,12 @@ set -euo pipefail
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd -P)
 # shellcheck source=lib/output.sh
 . "$REPO_DIR/lib/output.sh"
+# shellcheck source=lib/modules.sh
+. "$REPO_DIR/lib/modules.sh"
 BEGIN_MARK='>>> mbconfigs >>>'
 END_MARK='<<< mbconfigs <<<'
 STAMP=$(date +%Y%m%d-%H%M%S)
-KNOWN_MODULES="zsh git vim tmux ssh ssh-agent ghostty zed vscode skills"
+KNOWN_MODULES=$(known_modules)
 # The oldest oh-my-posh that the prompt config was tested with. An older one
 # ignores the keys that it does not know, with no error.
 OMP_MIN_VERSION=33.6.1
@@ -65,7 +67,9 @@ SSH_AGENT_SOCK="$HOME/.ssh/agent.sock"
 SSH_AGENT_ONLY_REMOTE=0
 ZSHRC="$HOME/.zshrc"
 GITCONFIG="$HOME/.gitconfig"
+# shellcheck disable=SC2034 # Read through ${!key} with the table in lib/modules.sh.
 VIMRC="$HOME/.vimrc"
+# shellcheck disable=SC2034 # The same.
 TMUX_CONF="$HOME/.tmux.conf"
 SSH_CONFIG="$HOME/.ssh/config"
 GHOSTTY_CONFIG="$XDG/ghostty/config.ghostty"
@@ -404,11 +408,9 @@ link_skills() {
 if [ "$ACTION" = uninstall ]; then
   title uninstall
   section "Dotfiles"
-  remove_block zsh "$ZSHRC" report
-  remove_block git "$GITCONFIG" report
-  remove_block vim "$VIMRC" report
-  remove_block tmux "$TMUX_CONF" report
-  remove_block ssh "$SSH_CONFIG" report
+  while IFS='|' read -r name key _; do
+    remove_block "$name" "${!key}" report
+  done <<< "$BLOCK_MODULES"
   section "Agent skills"
   for_skill_dirs unlink_skills ""
   print_warnings
@@ -469,26 +471,42 @@ fi
 rm -f "$tmp"
 
 # ---Copy files to MBC_DIR---
+# render FILE [TARGET]: print FILE with each @MBC_DIR@, @TARGET@, and @SSH_KEY@
+# replaced. The values go through the environment, so that awk does not read
+# a backslash or an & in them as special.
+render() {
+  R_MBC_DIR="$MBC_DIR" R_SSH_KEY="$SSH_KEY" R_TARGET="${2:-}" awk '
+    BEGIN { n = split("MBC_DIR SSH_KEY TARGET", keys, " ") }
+    {
+      line = $0; out = ""
+      while (1) {
+        first = 0
+        for (i = 1; i <= n; i++) {
+          p = index(line, "@" keys[i] "@")
+          if (p > 0 && (first == 0 || p < first)) { first = p; k = keys[i] }
+        }
+        if (first == 0) break
+        out = out substr(line, 1, first - 1) ENVIRON["R_" k]
+        line = substr(line, first + length(k) + 2)
+      }
+      print out line
+    }' "$1"
+}
+
 # copy_files DIR: write the config fragments and the generated files to DIR.
 copy_files() {
   local dir=$1 d
-  for d in zsh git vim tmux ssh skills; do
+  for d in $(block_names) skills; do
     rm -rf "${dir:?}/$d"
     cp -R "$REPO_DIR/$d" "$dir/$d"
+    rm -f "${dir:?}/$d/block.in"
   done
 
   if [ "$GIT_SSH_PUSH" = 1 ]; then
     printf '[include]\n\tpath = ssh-push.gitconfig\n' >> "$dir/git/gitconfig"
   fi
 
-  SSH_KEY="$SSH_KEY" awk '{
-      line = $0; out = ""
-      while ((i = index(line, "@SSH_KEY@")) > 0) {
-        out = out substr(line, 1, i - 1) ENVIRON["SSH_KEY"]
-        line = substr(line, i + 9)
-      }
-      print out line
-    }' "$REPO_DIR/ssh/config.in" > "$dir/ssh/config"
+  render "$REPO_DIR/ssh/config.in" > "$dir/ssh/config"
   rm -f "$dir/ssh/config.in"
   chmod 700 "$dir/ssh"
   chmod 600 "$dir/ssh/config"
@@ -522,36 +540,26 @@ if [ "$ACTION" = save ]; then
 fi
 
 # ---Dotfile blocks---
+# prepare_ssh TARGET: the folder of the ssh config must exist and be private.
+# shellcheck disable=SC2329 # dotfile_blocks calls it by name.
+prepare_ssh() {
+  if [ "$DRY_RUN" != 1 ] && [ ! -d "$(dirname "$1")" ]; then
+    mkdir -p "$(dirname "$1")"; chmod 700 "$(dirname "$1")"
+  fi
+}
+
 dotfile_blocks() {
   section "Dotfiles"
-  if in_list zsh "$ACTIVE"; then
-    set_block zsh "$ZSHRC" bottom '#' 644 "[ -r \"$MBC_DIR/zsh/init.zsh\" ] && source \"$MBC_DIR/zsh/init.zsh\""
-  else
-    remove_block zsh "$ZSHRC"
-  fi
-  if in_list git "$ACTIVE"; then
-    set_block git "$GITCONFIG" top '#' 644 "$(printf '[include]\n\tpath = "%s/git/gitconfig"' "$MBC_DIR")"
-  else
-    remove_block git "$GITCONFIG"
-  fi
-  if in_list vim "$ACTIVE"; then
-    set_block vim "$VIMRC" top '"' 644 "execute 'silent! source ' . fnameescape('$MBC_DIR/vim/vimrc')"
-  else
-    remove_block vim "$VIMRC"
-  fi
-  if in_list tmux "$ACTIVE"; then
-    set_block tmux "$TMUX_CONF" top '#' 644 "$(printf 'source-file -q "%s/tmux/tmux.conf"\nbind -N "mbc: Reload the tmux config" R source-file "%s" \\; display-message "Config reloaded"' "$MBC_DIR" "$TMUX_CONF")"
-  else
-    remove_block tmux "$TMUX_CONF"
-  fi
-  if in_list ssh "$ACTIVE"; then
-    if [ "$DRY_RUN" != 1 ] && [ ! -d "$(dirname "$SSH_CONFIG")" ]; then
-      mkdir -p "$(dirname "$SSH_CONFIG")"; chmod 700 "$(dirname "$SSH_CONFIG")"
+  local name key pos c mode target
+  while IFS='|' read -r name key pos c mode; do
+    target=${!key}
+    if in_list "$name" "$ACTIVE"; then
+      if declare -F "prepare_$name" >/dev/null; then "prepare_$name" "$target"; fi
+      set_block "$name" "$target" "$pos" "$c" "$mode" "$(render "$REPO_DIR/$name/block.in" "$target")"
+    else
+      remove_block "$name" "$target"
     fi
-    set_block ssh "$SSH_CONFIG" top '#' 600 "Include \"$MBC_DIR/ssh/config\""
-  else
-    remove_block ssh "$SSH_CONFIG"
-  fi
+  done <<< "$BLOCK_MODULES"
 }
 
 # ---zsh plugins---

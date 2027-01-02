@@ -56,6 +56,10 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
 
 ## Installer
 
+- 2027-01-02: Each block module is one row in `lib/modules.sh`, and its block
+  body is `NAME/block.in`. The engine has no code for a single block module.
+  `OTHER_MODULES` lists the modules that are not block modules yet
+  ([0009](proposals/0009-module-table.md), Mark).
 - 2026-12-26: The skills module links each skill into each `SKILL_DIRS`
   folder. Skills use only the portable Agent Skills format (Mark).
 

@@ -1,6 +1,6 @@
 # 0009: Describe each module in one table, with three mechanisms
 
-Status: accepted (2027-01-02). Read when: you add or change an installer module, or you change `lib/configs.sh`.
+Status: in-progress (2027-01-02). Read when: you add or change an installer module, or you change `lib/configs.sh`.
 Context: [0007](0007-app-configs.md), [0008](0008-remember-modules.md). The steps of "Add an installer module" are in [AGENTS.md](../../AGENTS.md).
 
 ## Problem
@@ -37,10 +37,10 @@ The table is text in `lib/modules.sh`, one line for each module, with fields tha
 | Field | Used by |
 |---|---|
 | `name`, `kind` (`block`, `seeded`, `link`) | The module list, the loop in install, uninstall, and check |
-| `dir` | `copy_files`: the folder of the repo that the module installs |
+| (the folder) | The folder of the repo has the name of the module. `copy_files` installs it. |
 | `target` (the setting key, for example `ZSHRC`) | Where the block or the file goes |
 | `position`, `comment`, `mode` | `set_block` (block modules) |
-| `pointer` | A file in the repo folder with the body of the block. The engine replaces `@MBC_DIR@`, `@TARGET@`, and `@OS@`. `ssh/config.in` already does this with `@SSH_KEY@`. |
+| (`block.in`) | The file `NAME/block.in` has the body of the block. `render` replaces `@MBC_DIR@`, `@TARGET@`, and `@SSH_KEY@`. `ssh/config.in` already did this with `@SSH_KEY@`, and now uses the same function. Phase 2 adds `@OS@` for Ghostty. |
 | `validate` | The name of the syntax check (`zsh -n`, `tmux source-file -n`, ...). This stays tool-specific code. |
 | `help`, `app` (the command, and on macOS the app name) | The usage text, the question and the hint of 0008 |
 
@@ -56,9 +56,9 @@ What stays as code: the validators, and two renders that are not the same for ea
 
 ### Phase 1: the block table (accepted)
 
-1. [ ] Add `lib/modules.sh` with the five block modules. Make `dotfile_blocks`, the uninstall step, and `copy_files` loop over it. Files: `lib/configs.sh`, `lib/modules.sh`. Not: `setup.sh`. Done when: all tests pass with no change in the tests, with `MBC_TEST_BASH=/bin/bash` too, and `doctor --diff` shows the same output as before on a test home.
-2. [ ] Tests: a module that is in the table and not in the README, or the reverse, fails. Files: `tests/configs_test.sh`.
-3. [ ] Documents: `AGENTS.md` ("Add an installer module" gets shorter), `planning/decisions.md`.
+1. [x] Add `lib/modules.sh` with the five block modules. Make `dotfile_blocks`, the uninstall step, and `copy_files` loop over it. Files: `lib/configs.sh`, `lib/modules.sh`. Not: `setup.sh`. Done when: all tests pass with no change in the tests, with `MBC_TEST_BASH=/bin/bash` too, and `doctor --diff` shows the same output as before on a test home. Checked 2027-01-02: the output of check, a dry run with `--diff`, install, and uninstall on a temp home is the same before and after, apart from the note "uncommitted changes" in the Clone row. `/bin/bash` on this machine is bash 5.3. Bash 3.2 was not tested here. The new code uses only `${!key}`, `declare -F`, here-strings, and `read`, which bash 3.2 has. CI runs the tests with bash 3.2 on macOS.
+2. [x] Tests: a module that is in the table and not in the README, `install.conf.example`, the usage text, or the repo fails (`test_each_module_is_in_the_docs_and_the_repo`). A path with `&` or a space keeps its form in each block (`test_block_body_keeps_special_characters`). Files: `tests/configs_test.sh`. A new module with no docs failed six checks when tried.
+3. [x] Documents: `AGENTS.md` ("Add an installer module" has the block steps), `planning/decisions.md`.
 
 ### Phase 2: the other two mechanisms (accepted)
 

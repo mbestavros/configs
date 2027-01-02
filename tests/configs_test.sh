@@ -594,4 +594,43 @@ test_real_plugins_load() {
   teardown
 }
 
+# The module table (lib/modules.sh) must agree with the docs and the repo.
+test_each_module_is_in_the_docs_and_the_repo() {
+  setup
+  known=$(bash -c '. "$1/lib/modules.sh"; known_modules' _ "$REPO_DIR")
+  setup_sh --help
+  cp "$T/out" "$T/usage"
+  for m in $known; do
+    check 'grep -E "^Default modules|Opt-in modules" "$REPO_DIR/README.md" | grep -qE "(^|[^a-z-])$m([^a-z-]|$)"' "README.md does not list the module $m"
+    check 'grep -qE "^#   $m " "$REPO_DIR/install.conf.example"' "install.conf.example does not list the module $m"
+    check 'grep -qE "(^|[^a-z-])$m([^a-z-]|$)" "$T/usage"' "the usage text does not list the module $m"
+  done
+  engine settings
+  cp "$T/out" "$T/settings"
+  bash -c '. "$1/lib/modules.sh"; printf "%s\n" "$BLOCK_MODULES"' _ "$REPO_DIR" > "$T/table"
+  while IFS='|' read -r name key pos c mode; do
+    check '[ -f "$REPO_DIR/$name/block.in" ]' "module $name has no $name/block.in"
+    check 'grep -q "^$key=" "$T/settings"' "module $name: setting $key is not a saved setting"
+    check 'grep -q "^$key=" "$REPO_DIR/install.conf.example"' "install.conf.example does not show $key"
+    check 'case $pos in top|bottom) true ;; *) false ;; esac' "module $name: position $pos is not top or bottom"
+    check 'case $mode in 600|644) true ;; *) false ;; esac' "module $name: unexpected mode $mode"
+  done < "$T/table"
+  teardown
+}
+
+# The block body comes from the block.in file. An & or a space in a path must
+# stay as it is.
+test_block_body_keeps_special_characters() {
+  setup
+  run --dir "$T/a&b c" --modules "zsh git vim tmux ssh" --set TMUX_CONF="$T/t&t.conf" --set GREETING=0
+  check 'grep -qF "source \"$T/a&b c/zsh/init.zsh\"" "$HOME/.zshrc"' "zsh block changed the path"
+  check 'grep -qF "path = \"$T/a&b c/git/gitconfig\"" "$HOME/.gitconfig"' "git block changed the path"
+  check 'grep -qF "fnameescape('"'"'$T/a&b c/vim/vimrc'"'"')" "$HOME/.vimrc"' "vim block changed the path"
+  check 'grep -qF "Include \"$T/a&b c/ssh/config\"" "$HOME/.ssh/config"' "ssh block changed the path"
+  check 'grep -qF "source-file -q \"$T/a&b c/tmux/tmux.conf\"" "$T/t&t.conf"' "tmux block changed the path"
+  check 'grep -qF "R source-file \"$T/t&t.conf\" \\; display-message" "$T/t&t.conf"' "tmux reload key does not name the tmux config"
+  check '[ ! -e "$T/a&b c/zsh/block.in" ] && [ ! -e "$T/a&b c/ssh/block.in" ]' "a block.in file was installed"
+  teardown
+}
+
 run_tests

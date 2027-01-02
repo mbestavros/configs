@@ -1,0 +1,2 @@
+source-file -q "@MBC_DIR@/tmux/tmux.conf"
+bind -N "mbc: Reload the tmux config" R source-file "@TARGET@" \; display-message "Config reloaded"

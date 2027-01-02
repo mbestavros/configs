@@ -1,0 +1,2 @@
+[include]
+	path = "@MBC_DIR@/git/gitconfig"

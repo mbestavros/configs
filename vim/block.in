@@ -1,0 +1,1 @@
+execute 'silent! source ' . fnameescape('@MBC_DIR@/vim/vimrc')

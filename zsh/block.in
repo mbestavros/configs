@@ -1,0 +1,1 @@
+[ -r "@MBC_DIR@/zsh/init.zsh" ] && source "@MBC_DIR@/zsh/init.zsh"
