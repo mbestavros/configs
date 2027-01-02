@@ -64,7 +64,16 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
   installs no file and is in `OTHER_MODULES`. 0007 changes Ghostty to a block
   module and Zed and VS Code to a seeded kind (Mark).
 
-History: [0009](archive/proposals/0009-module-table.md).
+- 2027-01-02: The `configs` step asks which modules to install, once on a
+  machine and again when the repo adds a module. The answer is `MODULES` in
+  `install.conf`, with `MODULES_SEEN` (the modules that existed at the answer).
+  `./setup.sh update` applies the saved choices after Mark pulls the repo. It
+  never runs `git pull` or `git fetch`, refuses a module list, and refuses to
+  run until setup asked. Doctor and `update` show a new module and tell Mark to
+  run `./setup.sh configs`. A saved module that no longer exists is dropped
+  with a warning (Mark).
+
+History: [0009](archive/proposals/0009-module-table.md), [0008](archive/proposals/0008-remember-modules.md).
 - 2026-12-26: The skills module links each skill into each `SKILL_DIRS`
   folder. Skills use only the portable Agent Skills format (Mark).
 

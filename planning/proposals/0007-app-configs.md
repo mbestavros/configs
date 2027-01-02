@@ -1,7 +1,7 @@
 # 0007: Two classes of app config: layered Ghostty, and seeded Zed and VS Code
 
 Status: accepted (2027-01-02). Read when: you change `app_configs` or `install_app` in `lib/configs.sh`, a file in `apps/`, or the app row of the "What goes where" table in [overview.md](../overview.md).
-Context: [Fedora audit](../research/2027-01-01-fedora-audit.md), F8 to F12. Related: [0008](0008-remember-modules.md). History: [0009](../archive/proposals/0009-module-table.md).
+Context: [Fedora audit](../research/2027-01-01-fedora-audit.md), F8 to F12. History: [0009](../archive/proposals/0009-module-table.md), [0008](../archive/proposals/0008-remember-modules.md).
 
 ## Problem
 

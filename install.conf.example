@@ -22,7 +22,8 @@ MBC_DIR="$HOME/.config/mbconfigs"
 MODULES="zsh git vim tmux"
 
 # setup.sh saves the modules that existed when it last asked which ones to
-# install. Empty means that it did not ask yet. Do not edit it.
+# install. Empty means that it did not ask yet. A module that is not in it is
+# new: doctor and update show it, and the next full run asks again. Do not edit it.
 MODULES_SEEN=""
 
 # packages: the Brewfile groups on macOS. core is always on. desktop adds

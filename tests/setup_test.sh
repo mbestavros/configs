@@ -53,7 +53,7 @@ fake_brew() {
 esac'
 }
 
-teardown() { keep_output; rm -rf "$T"; export PATH=$ORIG_PATH; unset MBC_TOOL_DIRS; }
+teardown() { keep_output; rm -rf "$T"; export PATH=$ORIG_PATH; unset MBC_TOOL_DIRS; SETUP="$REPO_DIR/setup.sh"; }
 
 # snapshot: each file in HOME with its checksum.
 snapshot() { (cd "$HOME" && find . -type f -exec cksum {} + | sort); }
@@ -432,6 +432,55 @@ test_module_question_asks_once_in_the_guided_run() {
   setup_sh configs </dev/null
   check 'grep -q "Modules to install" "$T/out"' "the named step did not ask"
   check '[ "$(cksum < "$HOME/.config/mbconfigs/install.conf")" = "$before" ]' "the end of the input changed the saved list"
+  teardown
+}
+
+# seen_without_skills: a saved list from before the module skills existed.
+seen_without_skills() {
+  printf 'zsh git\n' | setup_sh configs
+  sed -i.bak "s/^MODULES_SEEN=.*/MODULES_SEEN=zsh\\\\ git\\\\ vim\\\\ tmux\\\\ ssh\\\\ ssh-agent\\\\ ghostty\\\\ zed\\\\ vscode/" "$HOME/.config/mbconfigs/install.conf"
+}
+
+test_new_modules_show_in_doctor_and_update() {
+  setup
+  make_clone
+  printf 'zsh git\n' | setup_sh configs
+  setup_sh doctor </dev/null
+  check '! grep -q "New modules" "$T/out"' "doctor showed a new module on a machine that had seen each one"
+  seen_without_skills
+  check 'grep -q "^MODULES_SEEN=.*vscode" "$HOME/.config/mbconfigs/install.conf" && ! grep -q "^MODULES_SEEN=.*skills" "$HOME/.config/mbconfigs/install.conf"' "the test did not make skills new"
+  setup_sh doctor </dev/null
+  check 'grep -q "Not chosen yet  *skills. Run ./setup.sh configs to choose." "$T/out"' "doctor did not show the new module"
+  setup_sh update </dev/null
+  check 'grep -q "New modules  *skills. Run ./setup.sh configs to choose." "$T/out"' "update did not show the new module"
+  check '! grep -q "Modules to install" "$T/out"' "update asked the module question"
+  setup_sh update --yes
+  check 'grep -q "New modules  *skills" "$T/out"' "update --yes did not show the new module"
+  check '[ ! -e "$HOME/.claude/skills" ]' "update installed the new module"
+  check '! grep -q "^MODULES_SEEN=.*skills" "$HOME/.config/mbconfigs/install.conf"' "update marked the new module as seen"
+  teardown
+}
+
+test_a_new_module_makes_the_guided_run_ask_once() {
+  setup
+  seen_without_skills
+  setup_sh </dev/null
+  check 'grep -q "Modules to install" "$T/out"' "the guided run did not ask about a new module"
+  check '! grep -q "^MODULES_SEEN=.*skills" "$HOME/.config/mbconfigs/install.conf"' "the end of the input marked the module as seen"
+  printf '\n' | setup_sh configs
+  check 'grep -q "^MODULES_SEEN=.*skills" "$HOME/.config/mbconfigs/install.conf"' "Enter did not mark the new module as seen"
+  check 'grep -qF "MODULES=zsh\ git" "$HOME/.config/mbconfigs/install.conf"' "Enter changed the saved list"
+  setup_sh </dev/null
+  check '! grep -q "Modules to install" "$T/out"' "the guided run asked again after the answer"
+  setup_sh doctor </dev/null
+  check '! grep -q "New modules\|Not chosen yet" "$T/out"' "doctor showed the module after the answer"
+  teardown
+}
+
+test_a_fresh_machine_shows_no_new_modules() {
+  setup
+  setup_sh doctor </dev/null
+  check '! grep -q "Not chosen yet" "$T/out"' "doctor showed new modules before setup asked"
   teardown
 }
 

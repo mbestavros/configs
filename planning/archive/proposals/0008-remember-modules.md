@@ -1,7 +1,9 @@
+> Archived 2027-01-02. Not current. Current design: [decisions.md](../../decisions.md), "Installer", and the "Choose what to install" section of the [README](../../../README.md).
+
 # 0008: Remember the module choices: a guided module question and an update command
 
-Status: in-progress (2027-01-02). Read when: you change how setup chooses modules, the `configs` step, the saved `install.conf`, or you add an update command.
-Context: [overview.md](../overview.md), "What goes where". Related: [0007](0007-app-configs.md), backlog B2 and B5. History: [0009](../archive/proposals/0009-module-table.md).
+Status: done (2027-01-02). Read when: you change how setup chooses modules, the `configs` step, the saved `install.conf`, or you add an update command.
+Context: [overview.md](../../overview.md), "What goes where". Related: [0007](../../proposals/0007-app-configs.md), backlog B2 and B5. History: [0009](0009-module-table.md).
 
 ## Problem
 
@@ -30,7 +32,7 @@ What works today: `install.conf` keeps `MODULES` and the other settings in `MBC_
 - A profile for each kind of machine. Backlog B2 decides that after this proposal. The saved `install.conf` is the profile of one machine.
 - Automatic updates. Mark runs the command.
 - A `git pull` inside setup. Mark pulls the repo by hand (Q2).
-- A change to what a module installs. [0007](0007-app-configs.md) covers the app configs.
+- A change to what a module installs. [0007](../../proposals/0007-app-configs.md) covers the app configs.
 
 ## Design
 
@@ -52,7 +54,7 @@ The `configs` step asks a question about the modules before it plans the install
 
 1. Show the clone state from the refs that the clone has, with no network. If the clone is behind `origin`, say so and show the command `git pull --ff-only`. Mark runs it (Q2). The command never runs `git pull` or `git fetch`.
 2. Run the `configs` step with the saved settings and no module question.
-3. Show the modules that are new since the last run (G4), if there are any.
+3. Show the modules that are new since the last answer (G4), if there are any. The notice comes under the clone state, and installs nothing.
 4. Show the manual steps that remain.
 
 It does not run the other steps. `./setup.sh` still runs all of them. The zsh `update` function in `zsh/os/*.zsh` upgrades system packages. It is another command: `./setup.sh update` has its own path. The README says so.
@@ -65,13 +67,13 @@ It does not run the other steps. `./setup.sh` still runs all of them. The zsh `u
 
 ### New modules (G4)
 
-`install.conf` also keeps `MODULES_SEEN`, the known modules when Mark last answered the module question. Phase 1 saves it. The engine compares it with `KNOWN_MODULES`. A module in `KNOWN_MODULES` and not in `MODULES_SEEN` is new. Doctor and `update` list it and show the question. A no keeps it out, and it is not offered again after `MODULES_SEEN` is saved. A machine with no `MODULES_SEEN` has not been asked, so the guided run asks the whole question once, and no notice is needed.
+`install.conf` also keeps `MODULES_SEEN`, the known modules when Mark last answered the module question. Phase 1 saves it. The engine compares it with `KNOWN_MODULES`. A module in `KNOWN_MODULES` and not in `MODULES_SEEN` is new. Doctor and `update` show a notice that names it and says to run `./setup.sh configs`. They install nothing and save nothing. The guided run asks the whole question once, because `before_configs` asks when a module is new. Any answer to the question, including Enter, saves `MODULES_SEEN` with each known module, so the notice goes away. Enter keeps the list, so it means no. `--yes` and an input that ends ask nothing, so the notice stays. A machine with no `MODULES_SEEN` has not been asked, so the guided run asks the whole question once, and no notice is needed.
 
 ## Alternatives
 
 - Let `update` run `git pull`. Rejected: Mark keeps pulls manual (Q2). This also removes the need to start setup again after a pull changes it.
 - Keep the flags and document them. Costs nothing, but each new machine depends on Mark remembering the flags.
-- Ask at each run. Rejected: the run would ask the same questions each time, against "remember the answers" in the [overview](../overview.md).
+- Ask at each run. Rejected: the run would ask the same questions each time, against "remember the answers" in the [overview](../../overview.md).
 - Install each module by the detected machine, for example macOS means `ssh-agent`. The headless Mac and a Mac with a keyboard cannot be told apart. Rejected.
 
 ## Plan
@@ -88,16 +90,18 @@ It does not run the other steps. `./setup.sh` still runs all of them. The zsh `u
 2. [x] Tests with a temp clone and a fake `origin`. The tests run no `git pull` and no `git fetch`.
 3. [x] Documents: README (Install), the usage text, `AGENTS.md` (Commands).
 
-### Phase 3: new modules (accepted)
+### Phase 3: new modules (done)
 
-1. [ ] Use `MODULES_SEEN` (phase 1 saves it when the question is answered). Show the new modules in doctor and `update`. Files: `lib/configs.sh`, `setup.sh`. Done when: a module added to `KNOWN_MODULES` shows once on a machine with a saved list, and not on a fresh install.
-2. [ ] Tests, and `install.conf.example` and README.
+1. [x] Use `MODULES_SEEN` (phase 1 saves it when the question is answered). Show the new modules in doctor and `update`. Files: `lib/configs.sh`, `setup.sh`. Done when: a module added to `KNOWN_MODULES` shows once on a machine with a saved list, and not on a fresh install.
+2. [x] Tests, and `install.conf.example` and README. Tests cover: no notice on a machine that saw each module, the notice in doctor and `update`, `update --yes` that installs and saves nothing, the guided run that asks once, the end of the input that saves nothing, Enter that clears the notice, and a fresh machine. Each of the two checks in the code fails a test when it is removed.
 
 ## Open questions
 
 None.
 
 ## Decisions
+
+- 2027-01-02: A new module is a notice in doctor and `update`, not a question in `update`. The guided run asks the whole question when a module is new. This is less code than a question for each module, and it saves no new state. (Mark, phase 3)
 
 - 2027-01-01: The command is `./setup.sh update`. The zsh `update` function is another command. (Mark, Q1)
 - 2027-01-01: `update` does not pull. Mark pulls the repo by hand. `update` says when the clone is behind. (Mark, Q2)

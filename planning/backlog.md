@@ -30,7 +30,7 @@ waits for him.
   keep it opt-in and add a line to `ssh/README.md`, or have the module skip
   when `SSH_AUTH_SOCK` is set and the session is not over SSH.
   Recommendation: the README line, because the module is opt-in and built for
-  headless Macs. The module question in [0008](proposals/0008-remember-modules.md)
+  headless Macs. The module question in [0008](archive/proposals/0008-remember-modules.md)
   covers most of this.
 
 - B6: Decide if the Linux-only app folders (`tilix`, `chromium`,
@@ -49,10 +49,9 @@ waits for him.
 
 In this order. Mark accepted the three proposals on 2027-01-02.
 
-1. [0008](proposals/0008-remember-modules.md) phase 3: the new-module notice in doctor and `update`. Phases 1 and 2 are done.
-2. [0007](proposals/0007-app-configs.md) phase 1 (layered Ghostty, with the old-file migration and the validator), then phase 2 (seeded Zed and VS Code). Phase 2 starts with a test of whether Zed rewrites its file.
+1. [0007](proposals/0007-app-configs.md) phase 1 (layered Ghostty, with the old-file migration and the validator), then phase 2 (seeded Zed and VS Code). Phase 2 starts with a test of whether Zed rewrites its file.
 
-0008 phase 1 is done, so B2 and B5 can be decided now.
+0008 is done, so B2 and B5 can be decided now.
 
 ## Blocked
 

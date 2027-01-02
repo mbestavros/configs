@@ -428,12 +428,24 @@ ask_modules() {
   [ "$list" != "$old" ]
 }
 
+# new_modules: the known modules that are not in MODULES_SEEN, separated by
+# spaces. It prints nothing when setup did not ask yet (MODULES_SEEN is empty),
+# because the whole question is still to come.
+new_modules() {
+  local m new=""
+  [ -n "$MODULES_SEEN" ] || return 0
+  for m in $(known_modules); do
+    in_list "$m" "$MODULES_SEEN" || new="${new:+$new }$m"
+  done
+  printf '%s' "$new"
+}
+
 # before_configs: ask which modules to install. Setup asks once on a machine,
-# and each time that Mark names the step. A module list or a settings file on
+# when a module is new, and each time that Mark names the step. A module list or a settings file on
 # the command line is an answer already. Return 0 if the list changed.
 before_configs() {
   [ "$MODULES_GIVEN" = 0 ] || return 1
-  [ -z "$MODULES_SEEN" ] || in_list configs "$ONLY" || return 1
+  [ -z "$MODULES_SEEN" ] || in_list configs "$ONLY" || [ -n "$(new_modules)" ] || return 1
   ask_modules
 }
 
@@ -525,10 +537,12 @@ run_check() {
 }
 
 doctor() {
-  local step need=0
+  local step new need=0
   load_settings
   CONFIGS_RC=0; engine check || CONFIGS_RC=$?
   check_prereqs all
+  new=$(new_modules)
+  [ -z "$new" ] || { section "New modules"; row "Not chosen yet" "$new. Run ./setup.sh configs to choose."; }
   section "Steps"
   for step in $STEPS; do
     run_check "$step"
@@ -629,7 +643,7 @@ manual_steps() {
 # update: apply the saved choices after Mark pulled the repo. It asks no
 # question about the modules, and it never runs git pull or git fetch.
 update() {
-  local text rc=0
+  local text new rc=0
   [ "$MODULES_OPT" = 0 ] || die "update does not change the module list. Run ./setup.sh configs to change it."
   load_settings
   if [ "$MODULES_GIVEN" = 0 ] && [ -z "$MODULES_SEEN" ]; then
@@ -642,6 +656,8 @@ update() {
     0|3) row "Clone" "$text" ;;
     *) exit 1 ;;
   esac
+  new=$(new_modules)
+  [ -z "$new" ] || row "New modules" "$new. Run ./setup.sh configs to choose."
   if [ "$rc" = 3 ]; then
     printf '\nThe clone is behind its upstream. Setup does not pull. Run:\n  git -C %s pull --ff-only\nThen run ./setup.sh update again.\n' "$(short "$REPO_DIR")"
     exit 1

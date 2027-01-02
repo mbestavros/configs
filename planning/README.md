@@ -27,7 +27,6 @@ Open proposals only.
 | ID | Title | Status |
 |---|---|---|
 | [0007](proposals/0007-app-configs.md) | Two classes of app config: layered Ghostty, and seeded Zed and VS Code | accepted |
-| [0008](proposals/0008-remember-modules.md) | Remember the module choices: a guided module question and an update command | in-progress |
 
 ## Reviews
 

@@ -3,7 +3,7 @@
 # 0009: Describe each module in one table, with three mechanisms
 
 Status: done (2027-01-02). Read when: you add or change an installer module, or you change `lib/configs.sh`.
-Context: [0007](../../proposals/0007-app-configs.md), [0008](../../proposals/0008-remember-modules.md). The steps of "Add an installer module" are in [AGENTS.md](../../../AGENTS.md).
+Context: [0007](../../proposals/0007-app-configs.md), [0008](0008-remember-modules.md). The steps of "Add an installer module" are in [AGENTS.md](../../../AGENTS.md).
 
 ## Problem
 
@@ -23,7 +23,7 @@ What is already shared: `set_block`, `remove_block`, `backup`, `write_file`, the
 
 - Each module is one row in a table. A new module of a known kind needs a row, a repo folder, and tests. It needs no new engine code.
 - There are three mechanisms: **block** (a marked block that points to the fragments: zsh, git, vim, tmux, ssh, and Ghostty by [0007](../../proposals/0007-app-configs.md)), **app** (copy an app config if none exists: Ghostty, Zed, and VS Code today; 0007 makes Zed and VS Code **seeded** and Ghostty a block module), and **link** (skills).
-- The table feeds the module list, the help text, the question of [0008](../../proposals/0008-remember-modules.md), its hint for an app, and a check that README and `install.conf.example` list each module.
+- The table feeds the module list, the help text, the question of [0008](0008-remember-modules.md), its hint for an app, and a check that README and `install.conf.example` list each module.
 - No change in behavior. The tests that exist now are the check.
 
 ## Non-goals
