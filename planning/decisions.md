@@ -150,3 +150,4 @@ Do not propose these again unless the reason no longer applies.
 | A separate `--status` flag (0001) | Merged into 0004 as `setup.sh doctor`. | 2026-12-26 |
 | A `curl \| bash` install | Mark clones the repo by hand. | 2026-12-26 |
 | An overline divider on the tmux status bar | It looked wrong. The spacer line replaces it. | 2026-12-26 |
+| Machine profiles: a settings file in the repo for one kind of machine (B2) | The saved `install.conf` is already the profile of one machine, and `update` applies it. A preset helps only a new machine of a known kind. `--config FILE` already reads a file that Mark keeps outside the repo. Reopen if a third machine of one kind appears. | 2027-01-02 |

@@ -25,33 +25,17 @@ waits for him.
   README. Recommendation: a README line first, because `packages/fedora.txt`
   has no groups and setup does not install on Fedora.
 
-- B5: Decide what the `ssh-agent` module does on a GNOME desktop. GNOME sets
-  its own `SSH_AUTH_SOCK`, and the module replaces it (audit F7). Options:
-  keep it opt-in and add a line to `ssh/README.md`, or have the module skip
-  when `SSH_AUTH_SOCK` is set and the session is not over SSH.
-  Recommendation: the README line, because the module is opt-in and built for
-  headless Macs. The module question in [0008](archive/proposals/0008-remember-modules.md)
-  covers most of this.
 
 - B6: Decide if the Linux-only app folders (`tilix`, `chromium`,
   `dash-to-panel`, `redlib`) stay manual (audit F14). They have no module.
   Recommendation: leave them manual until a second Linux machine needs them.
 
-- B2: Decide if a proposal for machine profiles is worth it. A profile is
-  a settings file in the repo for one kind of machine, for example
-  `profiles/headless-mac.conf`, used with `./setup.sh --config`. It would
-  set the modules, `BREW_GROUPS`, and `SSH_AGENT_ONLY_REMOTE` with no
-  questions. 0008 changes this: the saved `install.conf` is already the
-  profile of one machine, so B2 would only add a preset for a new one. Settings for an SSH client, such as the iPad, do not go in a
-  profile: tmux sets them for each client. Found on 2026-12-31.
 
 ## Ready
 
 In this order. Mark accepted the three proposals on 2027-01-02.
 
 1. [0007](proposals/0007-app-configs.md) phase 1 (layered Ghostty, with the old-file migration and the validator), then phase 2 (seeded Zed and VS Code). Phase 2 starts with a test of whether Zed rewrites its file.
-
-0008 is done, so B2 and B5 can be decided now.
 
 ## Blocked
 

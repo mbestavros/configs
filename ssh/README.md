@@ -43,4 +43,5 @@ Do one of these before a background tool needs git:
 ## Notes
 - Do not remove the passphrase from the key to avoid the prompt. Anyone who copies an unencrypted key file gets your GitHub access.
 - Terminals that were open before the change still use their old agent. Start a new shell.
-- On a Mac that you use at the keyboard, the module replaces the system agent and its Keychain integration. Set `SSH_AGENT_ONLY_REMOTE=1` to use the shared agent only in SSH sessions.
+- Do not choose this module on a desktop that has its own agent, for example a GNOME desktop (its `SSH_AUTH_SOCK` is `/run/user/UID/gcr/ssh`). The module replaces that agent with its own. The module is for a Mac that you log in to over SSH.
+- On a Mac that you use at the keyboard, the module replaces the system agent and its Keychain integration. Set `SSH_AGENT_ONLY_REMOTE=1` to use the shared agent only in SSH sessions. It also keeps the agent of a desktop for local sessions.
