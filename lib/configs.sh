@@ -754,7 +754,7 @@ clone_state() {
   if up=$(git -C "$REPO_DIR" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null); then
     counts=$(git -C "$REPO_DIR" rev-list --left-right --count "HEAD...@{upstream}")
     ahead=${counts%%[[:space:]]*} behind=${counts##*[[:space:]]}
-    if [ "$ahead" = 0 ] && [ "$behind" = 0 ]; then text="$text, same as $up"
+    if [ "$ahead" = 0 ] && [ "$behind" = 0 ]; then text="$text, same as $up (last fetch)"
     else
       [ "$ahead" = 0 ] || text="$text, $(plural "$ahead" commit) ahead of $up"
       [ "$behind" = 0 ] || text="$text, $(plural "$behind" commit) behind $up"

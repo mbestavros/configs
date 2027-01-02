@@ -87,6 +87,8 @@ in_list() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
 COMMAND="" ONLY="" YES=0
 # 1 if the command line gave the modules or a settings file. Setup asks no question then.
 MODULES_GIVEN=0
+# 1 if the command line gave a module list. update refuses one.
+MODULES_OPT=0
 ENGINE_OPTS=()
 # The options that say where the settings are. save gets only these.
 WHERE_OPTS=()
@@ -100,7 +102,7 @@ while [ $# -gt 0 ]; do
       ENGINE_OPTS+=("$1" "$2"); WHERE_OPTS+=("$1" "$2"); shift ;;
     -m|--modules|-s|--set)
       [ $# -ge 2 ] || die "$1 needs a value"
-      case $1:$2 in -m:*|--modules:*|*:MODULES=*) MODULES_GIVEN=1 ;; esac
+      case $1:$2 in -m:*|--modules:*|*:MODULES=*) MODULES_GIVEN=1 MODULES_OPT=1 ;; esac
       ENGINE_OPTS+=("$1" "$2"); shift ;;
     -h|--help) usage; exit 0 ;;
     -*) usage >&2; die "unknown option: $1" ;;
@@ -628,9 +630,10 @@ manual_steps() {
 # question about the modules, and it never runs git pull or git fetch.
 update() {
   local text rc=0
+  [ "$MODULES_OPT" = 0 ] || die "update does not change the module list. Run ./setup.sh configs to change it."
   load_settings
   if [ "$MODULES_GIVEN" = 0 ] && [ -z "$MODULES_SEEN" ]; then
-    die "setup did not ask which modules to install on this machine. Run ./setup.sh configs first."
+    die "setup did not ask which modules to install on this machine. Run ./setup.sh configs once. It asks, and keeps the marked modules if you press Enter."
   fi
   MODULES_GIVEN=1
   printf 'mbconfigs update\n\n'

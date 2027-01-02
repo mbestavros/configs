@@ -564,8 +564,22 @@ test_update_refuses_until_setup_asked_about_the_modules() {
   check '! setup_sh update </dev/null' "update exit 0 on a machine that setup did not ask"
   check 'grep -q "did not ask which modules" "$T/out"' "no reason given"
   check '[ ! -e "$HOME/.config/mbconfigs" ]' "update wrote files on a machine that setup did not ask"
-  setup_sh update --modules "zsh" </dev/null
-  check '! grep -q "did not ask which modules" "$T/out"' "update refused with --modules"
+  printf 'MODULES=zsh\n' > "$T/c.conf"
+  setup_sh update --config "$T/c.conf" </dev/null
+  check '! grep -q "did not ask which modules" "$T/out" && ! grep -q "ERROR" "$T/out"' "update refused with --config"
+  teardown
+}
+
+test_update_does_not_change_the_module_list() {
+  setup
+  make_clone
+  printf 'zsh git\ny\n' | setup_sh configs
+  check '! setup_sh update --modules "zsh" </dev/null' "update accepted --modules"
+  check 'grep -q "update does not change the module list" "$T/out"' "no reason given"
+  check '! setup_sh update --set "MODULES=zsh" </dev/null' "update accepted --set MODULES"
+  check 'grep -qF "MODULES=zsh\ git" "$HOME/.config/mbconfigs/install.conf"' "update changed the saved list"
+  setup_sh update </dev/null
+  check 'grep -q "Clone  *.*same as origin/master (last fetch)" "$T/out"' "the clone row does not say that it uses the last fetch"
   teardown
 }
 
