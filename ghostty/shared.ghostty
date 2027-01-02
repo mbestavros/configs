@@ -1,0 +1,5 @@
+# Settings for each OS. The installer includes this file, then the file for the OS.
+cursor-style = bar
+maximize = true
+font-size = 16
+shell-integration-features = ssh-env,ssh-terminfo

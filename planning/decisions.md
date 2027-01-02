@@ -60,9 +60,9 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
   module (`BLOCK_MODULES`, with its block body in `NAME/block.in`), an app
   module (`APP_MODULES`, copy a config if none exists), or a link module
   (`LINK_MODULES`, skills). The engine has no code for a single module, apart
-  from the validators, `prepare_NAME`, and `skip_app_NAME` functions. `ssh-agent`
-  installs no file and is in `OTHER_MODULES`. 0007 changes Ghostty to a block
-  module and Zed and VS Code to a seeded kind (Mark).
+  from the validators and the `prepare_NAME` functions. `ssh-agent`
+  installs no file and is in `OTHER_MODULES`. Ghostty is a block module (0007
+  phase 1). 0007 phase 2 changes Zed and VS Code to a seeded kind (Mark).
 
 - 2027-01-02: The `configs` step asks which modules to install, once on a
   machine and again when the repo adds a module. The answer is `MODULES` in
@@ -72,6 +72,15 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
   run until setup asked. Doctor and `update` show a new module and tell Mark to
   run `./setup.sh configs`. A saved module that no longer exists is dropped
   with a warning (Mark).
+
+- 2027-01-02: Ghostty is layered. The `ghostty` module adds a marked block to
+  `config.ghostty` that includes `shared.ghostty`, the fragment for the OS,
+  `?auto/theme.ghostty`, and `?config.local`. The user's settings go in
+  `config.local`, which Ghostty loads last, and setup never writes to it. Setup
+  retires an old `config` file, or a `config.ghostty` with no block, after the
+  configs step is confirmed: the lines that the repo lacks go to `config.local`,
+  and the old file goes to the backups. A line outside the block gets a
+  warning (Mark, 0007).
 
 History: [0009](archive/proposals/0009-module-table.md), [0008](archive/proposals/0008-remember-modules.md).
 - 2026-12-26: The skills module links each skill into each `SKILL_DIRS`

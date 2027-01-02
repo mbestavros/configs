@@ -15,7 +15,7 @@ MBC_DIR="$HOME/.config/mbconfigs"
 #   tmux       Source tmux/tmux.conf from TMUX_CONF
 #   ssh        Include ssh/config from SSH_CONFIG (github.com settings)
 #   ssh-agent  Share one ssh-agent across shells (needs zsh)
-#   ghostty    Copy the Ghostty config if none exists
+#   ghostty    Include the Ghostty settings for this OS. Your own go in config.local
 #   zed        Copy the Zed settings if none exist
 #   vscode     Copy the VS Code settings if none exist
 #   skills     Link the agent skills in skills/ into each SKILL_DIRS folder

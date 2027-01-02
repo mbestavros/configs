@@ -85,8 +85,8 @@ GHOSTTY_CONFIG="$XDG/ghostty/config.ghostty"
 ZED_SETTINGS="$XDG/zed/settings.json"
 # shellcheck disable=SC2034 # The same.
 case $(uname -s) in
-  Darwin) VSCODE_SETTINGS="$HOME/Library/Application Support/Code/User/settings.json" ;;
-  *) VSCODE_SETTINGS="$XDG/Code/User/settings.json" ;;
+  Darwin) OS_NAME=darwin VSCODE_SETTINGS="$HOME/Library/Application Support/Code/User/settings.json" ;;
+  *) OS_NAME=linux VSCODE_SETTINGS="$XDG/Code/User/settings.json" ;;
 esac
 SKILL_DIRS="$HOME/.claude/skills"
 # setup.sh reads and saves SKIP_STEPS. The engine only keeps it in install.conf.
@@ -238,11 +238,13 @@ markers_ok() {
   [ "$b" = "$e" ] && [ "$b" -le 1 ]
 }
 
+# backup FILE: copy FILE to the backups of this run, and print the new path. The
+# first copy of a file in a run is the original, so a second call keeps it.
 backup() {
   local src=$1 dest
   dest="$MBC_DIR/backups/$STAMP${src}"
   mkdir -p "$(dirname "$dest")"
-  cp -p "$src" "$dest"
+  [ -e "$dest" ] || cp -p "$src" "$dest"
   printf '%s' "$dest"
 }
 
@@ -255,6 +257,7 @@ validate() {
       command -v ssh >/dev/null || return 0
       ssh -G -F "$file" github.com >/dev/null 2>&1 && ssh -G -F "$file" mbconfigs.invalid >/dev/null 2>&1 ;;
     vim) command -v vim >/dev/null || return 0; vim -Nu "$file" -i NONE -es -c 'qa!' </dev/null >/dev/null 2>&1 ;;
+    ghostty) command -v ghostty >/dev/null || return 0; ghostty +validate-config "--config-file=$file" >/dev/null 2>&1 ;;
     tmux)
       command -v tmux >/dev/null || return 0
       local sock rc=0
@@ -517,12 +520,12 @@ fi
 rm -f "$tmp"
 
 # ---Copy files to MBC_DIR---
-# render FILE [TARGET]: print FILE with each @MBC_DIR@, @TARGET@, and @SSH_KEY@
-# replaced. The values go through the environment, so that awk does not read
+# render FILE [TARGET]: print FILE with each @MBC_DIR@, @TARGET@, @SSH_KEY@, and
+# @OS@ replaced. The values go through the environment, so that awk does not read
 # a backslash or an & in them as special.
 render() {
-  R_MBC_DIR="$MBC_DIR" R_SSH_KEY="$SSH_KEY" R_TARGET="${2:-}" awk '
-    BEGIN { n = split("MBC_DIR SSH_KEY TARGET", keys, " ") }
+  R_MBC_DIR="$MBC_DIR" R_SSH_KEY="$SSH_KEY" R_TARGET="${2:-}" R_OS="$OS_NAME" awk '
+    BEGIN { n = split("MBC_DIR SSH_KEY TARGET OS", keys, " ") }
     {
       line = $0; out = ""
       while (1) {
@@ -591,6 +594,78 @@ fi
 prepare_ssh() {
   if [ "$DRY_RUN" != 1 ] && [ ! -d "$(dirname "$1")" ]; then
     mkdir -p "$(dirname "$1")"; chmod 700 "$(dirname "$1")"
+  fi
+}
+
+# ghostty_lines: print the setting lines of the input, one form for each: no
+# comments, no blank lines, no spaces at the ends, one space round the first =.
+# shellcheck disable=SC2329 # prepare_ghostty calls it.
+ghostty_lines() {
+  sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^#/d' -e '/^$/d' \
+      -e 's/[[:space:]]*=[[:space:]]*/ = /'
+}
+
+# prepare_ghostty TARGET: Ghostty loads the included files after the whole file
+# that names them, so a line outside the block loses to the repo. Two old files
+# can hold such lines: a config.ghostty that has no block (the old installer
+# copied the whole repo file), and the file config, which Ghostty reads first.
+# Retire them: the lines that the repo lacks go to config.local, and the old
+# file goes to the backups (config) or is emptied for the block (config.ghostty).
+# With a config.local already there, leave the files and show the lines.
+# shellcheck disable=SC2329 # dotfile_blocks calls it by name.
+prepare_ghostty() {
+  local target=$1 dir repo f lines extra="" cands="" local_file n
+  dir=$(dirname "$target")
+  local_file="$dir/config.local"
+  markers_ok "$target" || return 0
+  repo=$(mktemp)
+  { cat "$REPO_DIR/ghostty/shared.ghostty" "$REPO_DIR/ghostty/$OS_NAME.ghostty"
+    render "$REPO_DIR/ghostty/block.in" "$target"; } | ghostty_lines > "$repo"
+  if [ -s "$target" ] && ! grep -qF -- "$BEGIN_MARK" "$target"; then cands="$target"; fi
+  if [ "$dir/config" != "$target" ] && [ -f "$dir/config" ]; then cands="${cands:+$cands }$dir/config"; fi
+  if [ -z "$cands" ]; then
+    # The block is there. A line outside it is the user's, and the repo wins over it.
+    if [ -f "$target" ]; then
+      extra=$(strip_block "$target" | ghostty_lines | grep -vxF -f "$repo" || true)
+      if [ -n "$extra" ]; then
+        n=$(printf '%s\n' "$extra" | grep -c .)
+        warn "$(short "$target") has $(plural "$n" line) outside the mbconfigs block. Ghostty loads the block after them, so a repo value wins. Move them to $(short "$local_file")."
+      fi
+    fi
+    rm -f "$repo"; return 0
+  fi
+  for f in $cands; do
+    lines=$(ghostty_lines < "$f" | grep -vxF -f "$repo" || true)
+    [ -z "$lines" ] || extra="${extra:+$extra
+}$lines"
+  done
+  rm -f "$repo"
+  extra=$(printf '%s\n' "$extra" | awk 'NF && !seen[$0]++')
+  n=$(printf '%s' "$extra" | grep -c . || true)
+  if [ -n "$extra" ] && [ -e "$local_file" ]; then
+    row "$cands" "not retired: see warnings"
+    warn "$(short "$local_file") exists, so setup did not retire $(short "$cands"). These lines are not in the repo. Add them to $(short "$local_file"), or delete them, then run again: $(printf '%s' "$extra" | tr '\n' ';')"
+    return 0
+  fi
+  for f in $cands; do
+    if [ "$DRY_RUN" = 1 ]; then
+      if [ "$f" = "$target" ]; then planned "$f" "retire the old copy: keep only the block"
+      else planned "$f" "retire: move to the backups folder"
+      fi
+    else
+      backup "$f" >/dev/null; BACKED_UP=1
+      if [ "$f" = "$target" ]; then : > "$f"; else rm -f "$f"; fi
+      row "$f" "retired (backup saved)"
+    fi
+  done
+  [ -n "$extra" ] || return 0
+  if [ "$DRY_RUN" = 1 ]; then
+    planned "$local_file" "create with $(plural "$n" line) that the repo lacks"
+    [ "$DIFF" != 1 ] || printf '%s\n' "$extra" | sed 's/^/      + /'
+  else
+    { printf '# Lines that mbconfigs setup.sh moved from the old Ghostty file. Your settings go here. Ghostty loads this file last.\n'
+      printf '%s\n' "$extra"; } > "$local_file"
+    row "$local_file" "created with $(plural "$n" line) that the repo lacks"
   fi
 }
 
@@ -717,23 +792,11 @@ install_app() {
   fi
 }
 
-# skip_app_ghostty TARGET: Ghostty also reads an older file name, config.
-# Return 0 to skip the module, when that file exists and the new one does not.
-# shellcheck disable=SC2329 # app_configs calls it by name.
-skip_app_ghostty() {
-  local legacy
-  legacy="$(dirname "$1")/config"
-  [ "$FORCE" != 1 ] && [ ! -e "$1" ] && [ -e "$legacy" ] || return 1
-  row "$legacy" "skipped: see warnings"
-  warn "Ghostty already has a config at $(short "$legacy"). Set GHOSTTY_CONFIG to it, or use --force."
-}
-
 app_configs() {
   section "App configs"
   local name key src
   while IFS='|' read -r name key src; do
     in_list "$name" "$ACTIVE" || continue
-    if declare -F "skip_app_$name" >/dev/null && "skip_app_$name" "${!key}"; then continue; fi
     install_app "$name" "$REPO_DIR/$src" "${!key}"
   done <<< "$APP_MODULES"
   return 0

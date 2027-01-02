@@ -1,0 +1,8 @@
+# Linux only.
+confirm-close-surface = false
+keybind = alt+[=goto_split:previous
+keybind = alt+]=goto_split:next
+keybind = alt+shift+[=previous_tab
+keybind = alt+shift+]=next_tab
+keybind = alt+shift+d=new_split:down
+keybind = alt+shift+r=new_split:right

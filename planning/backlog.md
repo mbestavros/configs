@@ -16,7 +16,7 @@ waits for him.
   powerlevel10k from `~/.zshrc`, and take the `fortune` greeting out or set
   `GREETING=0`. (3) `./setup.sh configs --diff`, read it, then install.
   (4) Check the prompt, tmux, vim, and git in a new shell. The Ghostty
-  and Zed files wait for 0007, which is the last of the three. Findings: [Fedora audit](research/2027-01-01-fedora-audit.md), F5, F6.
+  file is ready: setup retires it (0007 phase 1). The Zed file waits for 0007 phase 2. Findings: [Fedora audit](research/2027-01-01-fedora-audit.md), F5, F6.
 
 - B4: Decide if the Fedora setup tracks the desktop pieces that it uses:
   a Nerd Font (the Mac `desktop` group has one), the Inter Variable font,
@@ -35,7 +35,7 @@ waits for him.
 
 In this order. Mark accepted the three proposals on 2027-01-02.
 
-1. [0007](proposals/0007-app-configs.md) phase 1 (layered Ghostty, with the old-file migration and the validator), then phase 2 (seeded Zed and VS Code). Phase 2 starts with a test of whether Zed rewrites its file.
+1. [0007](proposals/0007-app-configs.md) phase 2 (seeded Zed and VS Code). Phase 1 (layered Ghostty) is done. Phase 2 starts with a test of whether Zed rewrites its file, and a decision with Mark on how much of the table to build.
 
 ## Blocked
 

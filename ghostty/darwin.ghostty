@@ -1,0 +1,2 @@
+# macOS only.
+keybind = cmd+shift+r=new_split:right

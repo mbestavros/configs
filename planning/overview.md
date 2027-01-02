@@ -54,7 +54,8 @@ Settings for one machine go outside the repo:
 | zsh | `~/.zshrc.local`. It loads after the repo files and before the prompt. |
 | git, tmux, vim | Lines in the dotfile after the block. The block is at the top, so these lines win. |
 | ssh | `SSH_KEY`. ssh uses the first value that it finds, so the block at the top wins over later lines. |
-| Ghostty, Zed, VS Code | The copied file. Setup copies it only if none exists. After that, the machine owns it. |
+| Ghostty | `~/.config/ghostty/config.local`. Ghostty loads it after the block, so it wins. Setup never writes to it. |
+| Zed, VS Code | The copied file. Setup copies it only if none exists. After that, the machine owns it (0007 phase 2 changes this). |
 | macOS or Linux | `zsh/os/darwin.zsh` and `zsh/os/linux.zsh`. The zsh module selects the file. |
 
 Rules for a new part:

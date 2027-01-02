@@ -4,7 +4,8 @@
 # A block module puts a marked block in a file of the user. The block points
 # to the fragments that the module installs in MBC_DIR. Its body is the file
 # BLOCK_DIR/block.in in the repo, where BLOCK_DIR is the module name. The
-# engine replaces @MBC_DIR@, @TARGET@ (the file of the user), and @SSH_KEY@.
+# engine replaces @MBC_DIR@, @TARGET@ (the file of the user), @SSH_KEY@, and
+# @OS@ (darwin or linux).
 # A module can define prepare_NAME, which runs with the target file before the
 # block is set.
 #
@@ -13,14 +14,13 @@ BLOCK_MODULES='zsh|ZSHRC|bottom|#|644
 git|GITCONFIG|top|#|644
 vim|VIMRC|top|"|644
 tmux|TMUX_CONF|top|#|644
-ssh|SSH_CONFIG|top|#|600'
+ssh|SSH_CONFIG|top|#|600
+ghostty|GHOSTTY_CONFIG|top|#|644'
 
 # An app module copies an app config to the target if no file exists. The
 # installer does not change the file after that. Each line: name|setting of
-# the target file|the file in the repo. A module can define skip_app_NAME, which
-# runs with the target file and returns 0 to skip the module.
-APP_MODULES='ghostty|GHOSTTY_CONFIG|apps/ghostty/config.ghostty
-zed|ZED_SETTINGS|apps/zed/settings.json
+# the target file|the file in the repo.
+APP_MODULES='zed|ZED_SETTINGS|apps/zed/settings.json
 vscode|VSCODE_SETTINGS|apps/vscode/settings.json'
 
 # A link module links each item of the repo folder NAME into each folder of a
@@ -43,8 +43,8 @@ git|Shared git settings.||
 vim|Shared vim settings.||
 tmux|Shared tmux settings and the status bar.||
 ssh|GitHub key settings for ssh.||
+ghostty|Ghostty settings for this OS. Your own settings go in config.local.|ghostty|Ghostty
 ssh-agent|One ssh-agent for all shells. For a Mac that you SSH into, not a desktop that has its own agent.||
-ghostty|Copy the Ghostty config if none exists.|ghostty|Ghostty
 zed|Copy the Zed settings if none exist.|zed|Zed
 vscode|Copy the VS Code settings if none exist.|code|Visual Studio Code
 skills|Link the agent skills into SKILL_DIRS.||'

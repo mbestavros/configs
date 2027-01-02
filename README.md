@@ -160,7 +160,8 @@ The `skills` module makes the skills in `skills/` available to coding agents. Ea
 | `vim/` | Editor settings | `~/.vimrc` (top) |
 | `tmux/` | Mouse, clipboard over SSH, key bindings (`prefix ?` lists them, `/mbc` finds the ones of the repo), status bar with a spacer line, at the bottom or the top (`prefix B`) | `~/.tmux.conf` (top) |
 | `ssh/` | github.com settings (see `ssh/README.md`) | `~/.ssh/config` (top) |
-| `apps/` | App configs. `ghostty`, `zed`, and `vscode` install with the installer. The rest install by hand. | See each directory |
+| `ghostty/` | Ghostty settings: `shared.ghostty`, `darwin.ghostty`, `linux.ghostty` (see `ghostty/README.md`) | `~/.config/ghostty/config.ghostty` (top) |
+| `apps/` | App configs. `zed` and `vscode` install with the installer. The rest install by hand. | See each directory |
 | `skills/` | Agent skills (see Agent skills) | Symlinks in each `SKILL_DIRS` folder |
 | `themes/` | Terminal color schemes | By hand |
 | `Brewfile` | The Homebrew packages (see Packages) | `./setup.sh packages` |

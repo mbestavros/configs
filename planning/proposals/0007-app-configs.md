@@ -1,6 +1,6 @@
 # 0007: Two classes of app config: layered Ghostty, and seeded Zed and VS Code
 
-Status: accepted (2027-01-02). Read when: you change `app_configs` or `install_app` in `lib/configs.sh`, a file in `apps/`, or the app row of the "What goes where" table in [overview.md](../overview.md).
+Status: in-progress (2027-01-02). Read when: you change `app_configs` or `install_app` in `lib/configs.sh`, a file in `apps/`, or the app row of the "What goes where" table in [overview.md](../overview.md).
 Context: [Fedora audit](../research/2027-01-01-fedora-audit.md), F8 to F12. History: [0009](../archive/proposals/0009-module-table.md), [0008](../archive/proposals/0008-remember-modules.md).
 
 ## Problem
@@ -112,13 +112,23 @@ An app that rewrites its file makes the file count as edited, and updates stop u
 
 ## Plan
 
-### Phase 1: layered Ghostty (accepted)
+### Phase 1: layered Ghostty (done)
 
-1. [ ] Make Ghostty a block module in the table of [0009](../archive/proposals/0009-module-table.md). Move `ghostty` from `APP_MODULES` to `BLOCK_MODULES` (setting `GHOSTTY_CONFIG`, position `top`, comment `#`, mode `644`), and remove `skip_app_ghostty`. The folder of a block module is at the repo root, so move `apps/ghostty/` to `ghostty/`. Split `config.ghostty` into `shared.ghostty`, `darwin.ghostty`, and `linux.ghostty`, and write `ghostty/block.in` with the body above. Add `@OS@` (`darwin` or `linux`, from `uname -s`) to `render`. The module then installs the fragments, and sets the block, with no new engine code. Files: `lib/configs.sh` (`render`), `lib/modules.sh`, `ghostty/`. Not: the Zed and VS Code paths. Done when: with a fake `uname` for Darwin and for Linux, the block names only the fragment for that OS, and `config.local` comes last.
-2. [ ] The legacy `config` file: the three steps above, after a yes. Done when: for each of the two old files, a test file with one extra line gives a `config.local` with only that line, and a test file with no extra line gives none. In both, the original is in the backup folder, and for `config.ghostty` only the block stays.
-3. [ ] A check for the Ghostty file: a `ghostty` case in `validate` that runs `ghostty +validate-config --config-file=FILE` when `ghostty` is installed, and passes when it is not. **Tested** 2027-01-02 on Ghostty 1.3.1: it exits 0 for a good file, and 1 with the line and the key for an unknown key. A missing `?` include is not an error, and a missing include with no `?` is not tested. The fragments must be in place before the check, so test the order in `install`. Done when: a fragment with a bad key makes the install restore the old `config.ghostty`.
-4. [ ] Tests in `tests/configs_test.sh`: both systems, a `config.ghostty` with lines outside the block, uninstall (the block goes, the other lines stay), and the legacy file. A check with the real `ghostty +show-config` (`need ghostty`) that a `config.local` value wins. CI does not install Ghostty, so that check skips there.
-5. [ ] Documents: `apps/ghostty/README.md`, README (Layout, Install), `install.conf.example`, `planning/overview.md`, `planning/decisions.md`.
+1. [x] Make Ghostty a block module in the table of [0009](../archive/proposals/0009-module-table.md). Move `ghostty` from `APP_MODULES` to `BLOCK_MODULES` (setting `GHOSTTY_CONFIG`, position `top`, comment `#`, mode `644`), and remove `skip_app_ghostty`. The folder of a block module is at the repo root, so move `apps/ghostty/` to `ghostty/`. Split `config.ghostty` into `shared.ghostty`, `darwin.ghostty`, and `linux.ghostty`, and write `ghostty/block.in` with the body above. Add `@OS@` (`darwin` or `linux`, from `uname -s`) to `render`. The module then installs the fragments, and sets the block, with no new engine code. Files: `lib/configs.sh` (`render`), `lib/modules.sh`, `ghostty/`. Not: the Zed and VS Code paths. Done when: with a fake `uname` for Darwin and for Linux, the block names only the fragment for that OS, and `config.local` comes last.
+2. [x] The legacy `config` file: the three steps above, after a yes. Done when: for each of the two old files, a test file with one extra line gives a `config.local` with only that line, and a test file with no extra line gives none. In both, the original is in the backup folder, and for `config.ghostty` only the block stays.
+3. [x] A check for the Ghostty file: a `ghostty` case in `validate` that runs `ghostty +validate-config --config-file=FILE` when `ghostty` is installed, and passes when it is not. **Tested** 2027-01-02 on Ghostty 1.3.1: it exits 0 for a good file, and 1 with the line and the key for an unknown key. A missing `?` include is not an error, and a missing include with no `?` is not tested. The fragments must be in place before the check, so test the order in `install`. Done when: a fragment with a bad key makes the install restore the old `config.ghostty`.
+4. [x] Tests in `tests/configs_test.sh`: both systems, a `config.ghostty` with lines outside the block, uninstall (the block goes, the other lines stay), and the legacy file. A check with the real `ghostty +show-config` (`need ghostty`) that a `config.local` value wins. CI does not install Ghostty, so that check skips there.
+5. [x] Documents: `ghostty/README.md`, README (Layout, Install), `install.conf.example`, `planning/overview.md`, `planning/decisions.md`.
+
+Built as follows, with the details that the plan did not say:
+
+- The retire step is `prepare_ghostty`, a `prepare_NAME` hook of the module table, so the engine has no new loop. It runs before the block is set. The one yes of the `configs` step covers it. A no keeps every file as it is, and doctor shows the step each time (as a planned change). There is no separate question.
+- A `config.ghostty` is retired only when it has no block. Once the block is there, a line outside it is the user's: setup warns and does not move it.
+- The line comparison ignores comments, blank lines, the spaces at the ends of a line, and the spaces round the first `=`. It compares with `shared.ghostty`, the fragment for this OS, and the block.
+- `backup` now keeps the first copy of a file in a run. Setup empties the old `config.ghostty`, and the block step then backs up the empty file. It overwrote the good backup. A test found this.
+- The module moved in the module table, so the question lists `ghostty` after `ssh`. The order of `MODULE_INFO` must match the order of the modules. `skip_app_NAME` and its hook are gone, because no app module used them.
+- **Tested** on a copy of Mark's Fedora legacy file (2027-01-02): setup retired it, made no `config.local`, and a second run changed nothing. `ghostty +show-config` gave the same 351 lines before and after, when the `config-file` lines were left out.
+- The test with a real Ghostty skips itself when Ghostty is not installed, with no `need`. CI has no Ghostty, and `MBC_REQUIRE_ALL=1` would make a skip from `need` fail the run.
 
 ### Phase 2: seeded Zed and VS Code (accepted)
 

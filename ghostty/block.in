@@ -1,0 +1,4 @@
+config-file = "@MBC_DIR@/ghostty/shared.ghostty"
+config-file = "@MBC_DIR@/ghostty/@OS@.ghostty"
+config-file = ?auto/theme.ghostty
+config-file = ?config.local

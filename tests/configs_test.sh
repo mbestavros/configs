@@ -374,6 +374,147 @@ test_uninstall_restores_files() {
   teardown
 }
 
+# The Ghostty module. G is the folder of the Ghostty files.
+# fake_darwin: a fake uname in $T/bin that says Darwin. Run with PATH="$T/bin:$PATH".
+fake_darwin() {
+  mkdir -p "$T/bin"
+  printf '#!/bin/sh\ncase $1 in -s|"") echo Darwin ;; *) exec %s "$@" ;; esac\n' "$(command -v uname)" > "$T/bin/uname"
+  chmod +x "$T/bin/uname"
+}
+# old_ghostty_copy: the file that the old installer copied, with a user line added.
+old_ghostty_copy() {
+  printf 'cursor-style = bar\nmaximize = true\nfont-size = 16\nconfig-file = ?auto/theme.ghostty\nshell-integration-features = ssh-env,ssh-terminfo\n\n# MacOS specific config\n# keybind = cmd+shift+r=new_split:right\n'
+}
+
+test_ghostty_block_names_the_fragments_for_the_os() {
+  setup
+  G="$XDG_CONFIG_HOME/ghostty"
+  run --modules ghostty
+  check '[ "$(count_marks "$G/config.ghostty")" = 1 ]' "config.ghostty does not have one block"
+  check 'grep -qF "config-file = \"$HOME/.config/mbconfigs/ghostty/shared.ghostty\"" "$G/config.ghostty"' "the block does not include the shared fragment"
+  check 'grep -qF "ghostty/linux.ghostty" "$G/config.ghostty" && ! grep -q "darwin.ghostty" "$G/config.ghostty"' "the block does not name only the Linux fragment"
+  check '[ "$(grep "^config-file" "$G/config.ghostty" | tail -1)" = "config-file = ?config.local" ]' "config.local is not the last include"
+  check 'grep -q "^config-file = ?auto/theme.ghostty$" "$G/config.ghostty"' "the theme include is not in the block"
+  check '[ -f "$HOME/.config/mbconfigs/ghostty/shared.ghostty" ] && [ -f "$HOME/.config/mbconfigs/ghostty/darwin.ghostty" ] && [ -f "$HOME/.config/mbconfigs/ghostty/linux.ghostty" ]' "the fragments are not installed"
+  check '[ ! -e "$HOME/.config/mbconfigs/ghostty/block.in" ]' "block.in was installed"
+  check '! grep -q "^keybind = cmd" "$HOME/.config/mbconfigs/ghostty/shared.ghostty" && grep -q "^confirm-close-surface = false" "$HOME/.config/mbconfigs/ghostty/linux.ghostty"' "the OS settings are in the wrong fragment"
+  check '[ ! -e "$G/config.local" ]' "setup wrote config.local"
+  run --modules ghostty
+  check 'grep -q "config.ghostty  no change" "$T/out"' "a second run changed the file"
+  fake_darwin
+  PATH="$T/bin:$PATH" run --modules ghostty
+  check 'grep -qF "ghostty/darwin.ghostty" "$G/config.ghostty" && ! grep -q "linux.ghostty" "$G/config.ghostty"' "the block does not name only the macOS fragment"
+  teardown
+}
+
+test_ghostty_uninstall_keeps_the_lines_of_the_user() {
+  setup
+  G="$XDG_CONFIG_HOME/ghostty"
+  run --modules ghostty
+  printf 'window-padding-x = 10\n' >> "$G/config.ghostty"
+  run_uninstall
+  check '! grep -q "mbconfigs" "$G/config.ghostty"' "uninstall left the block"
+  check 'grep -q "^window-padding-x = 10$" "$G/config.ghostty"' "uninstall removed a line of the user"
+  teardown
+}
+
+test_ghostty_warns_about_a_line_outside_the_block() {
+  setup
+  G="$XDG_CONFIG_HOME/ghostty"
+  run --modules ghostty
+  check '! grep -q "outside the mbconfigs block" "$T/out"' "a warning for a file that has only the block"
+  printf 'cursor-style = bar\nfont-size = 20\n' >> "$G/config.ghostty"
+  run --modules ghostty
+  check 'grep -q "has 1 line outside the mbconfigs block" "$T/out"' "no warning for the line font-size = 20"
+  check 'grep -q "^font-size = 20$" "$G/config.ghostty"' "setup changed a line outside the block"
+  check '[ ! -e "$G/config.local" ]' "setup wrote config.local for a file that has a block"
+  teardown
+}
+
+test_ghostty_retires_the_legacy_config() {
+  setup
+  G="$XDG_CONFIG_HOME/ghostty"
+  mkdir -p "$G"
+  printf 'font-size = 16\nkeybind = alt+shift+d=new_split:down\nkeybind=ctrl+x=close_surface\n' > "$G/config"
+  engine check --modules ghostty
+  check 'grep -q "ghostty/config  retire: move to the backups folder" "$T/out"' "check does not show the retire step"
+  check 'grep -q "config.local  create with 1 line that the repo lacks" "$T/out"' "check does not show config.local"
+  check '[ -f "$G/config" ] && [ ! -e "$G/config.local" ]' "check changed the files"
+  run --modules ghostty
+  check '[ ! -e "$G/config" ]' "the legacy file is still there"
+  check 'grep -c "^[^#]" "$G/config.local" | grep -qx 1 && grep -qx "keybind = ctrl+x=close_surface" "$G/config.local"' "config.local does not have only the extra line"
+  check 'find "$HOME/.config/mbconfigs/backups" -path "*/ghostty/config" | grep -q .' "no backup of the legacy file"
+  check '[ "$(count_marks "$G/config.ghostty")" = 1 ]' "no block in config.ghostty"
+  run --modules ghostty
+  check 'grep -q "config.ghostty  no change" "$T/out" && ! grep -q "retire" "$T/out"' "a second run retired again"
+  # A legacy file with nothing that the repo lacks makes no config.local.
+  rm -f "$G/config.local"; printf 'font-size = 16\ncursor-style   =   bar\n' > "$G/config"
+  run --modules ghostty
+  check '[ ! -e "$G/config" ] && [ ! -e "$G/config.local" ]' "a file with no extra line made a config.local, or stayed"
+  teardown
+}
+
+test_ghostty_retires_an_old_full_copy() {
+  setup
+  G="$XDG_CONFIG_HOME/ghostty"
+  mkdir -p "$G"
+  { old_ghostty_copy; printf 'window-padding-x = 10\n'; } > "$G/config.ghostty"
+  cp "$G/config.ghostty" "$T/old.ghostty"
+  run --modules ghostty
+  check '[ "$(count_marks "$G/config.ghostty")" = 1 ] && ! grep -q "font-size = 16\|window-padding" "$G/config.ghostty"' "config.ghostty is not only the block"
+  check 'grep -qx "window-padding-x = 10" "$G/config.local" && [ "$(grep -c "^[^#]" "$G/config.local")" = 1 ]' "config.local does not have only the line of the user"
+  check 'cmp -s "$T/old.ghostty" "$(find "$HOME/.config/mbconfigs/backups" -path "*/ghostty/config.ghostty" | head -1)"' "the backup is not the old file"
+  # A copy with no line of the user makes no config.local.
+  rm -f "$G/config.local" "$G/config.ghostty"
+  old_ghostty_copy > "$G/config.ghostty"
+  run --modules ghostty
+  check '[ ! -e "$G/config.local" ] && [ "$(count_marks "$G/config.ghostty")" = 1 ] && ! grep -q "font-size" "$G/config.ghostty"' "a copy with no extra line was not retired"
+  teardown
+}
+
+test_ghostty_keeps_the_old_file_when_config_local_exists() {
+  setup
+  G="$XDG_CONFIG_HOME/ghostty"
+  mkdir -p "$G"
+  printf 'font-size = 16\nkeybind = ctrl+x=close_surface\n' > "$G/config"
+  printf '# mine\nwindow-padding-x = 4\n' > "$G/config.local"
+  cp "$G/config.local" "$T/local.orig"
+  run --modules ghostty
+  check '[ -f "$G/config" ] && cmp -s "$G/config.local" "$T/local.orig"' "setup changed a file with a config.local"
+  check 'grep -q "config.local exists, so setup did not retire" "$T/out" && grep -q "keybind = ctrl+x=close_surface" "$T/out"' "no warning that shows the lines"
+  teardown
+}
+
+test_ghostty_check_restores_the_file_when_it_fails() {
+  setup
+  G="$XDG_CONFIG_HOME/ghostty"
+  mkdir -p "$T/bin"
+  run --modules ghostty
+  cp "$G/config.ghostty" "$T/orig/ghostty"
+  # The fake says that a file is not valid when it names the new folder.
+  printf '#!/bin/sh\ncase $1 in +validate-config) ! grep -q "newdir" "${2#--config-file=}" ;; *) exit 0 ;; esac\n' > "$T/bin/ghostty"
+  chmod +x "$T/bin/ghostty"
+  PATH="$T/bin:$PATH" run --dir "$T/newdir" --modules ghostty
+  check 'grep -q "not changed: the ghostty check failed" "$T/out"' "no row for the failed check"
+  check 'cmp -s "$G/config.ghostty" "$T/orig/ghostty"' "the file was not restored"
+  teardown
+}
+
+# A real Ghostty. CI has none, and MBC_REQUIRE_ALL must not fail the run, so this
+# test skips itself with no need.
+test_ghostty_config_local_wins_in_a_real_ghostty() {
+  setup
+  command -v ghostty >/dev/null || { printf '    skip: ghostty is not installed\n'; teardown; return; }
+  G="$XDG_CONFIG_HOME/ghostty"
+  run --modules ghostty
+  check 'ghostty +validate-config' "Ghostty does not accept the block"
+  check 'ghostty +show-config | grep -qx "font-size = 16"' "the repo value is not in effect"
+  check 'ghostty +show-config | grep -qx "keybind = alt+shift+d=new_split:down"' "the Linux keybind is not in effect"
+  printf 'font-size = 13\n' > "$G/config.local"
+  check 'ghostty +show-config | grep -qx "font-size = 13"' "config.local does not win"
+  teardown
+}
+
 test_tmux_block_and_user_settings_win() {
   setup
   need tmux || { teardown; return; }
