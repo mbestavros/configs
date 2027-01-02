@@ -69,15 +69,22 @@ config-file = ?config.local
 | `linux.ghostty` | `confirm-close-surface = false` and the six `alt` keybinds. |
 | `darwin.ghostty` | `keybind = cmd+shift+r=new_split:right`. |
 
-Doctor checks the fragments and the block exactly, as it checks a dotfile block. #### The legacy `config` file
+Doctor checks the fragments and the block exactly, as it checks a dotfile block.
 
-Ghostty reads a legacy `config` file before `config.ghostty`, so the repo values override it, and its values are lost where both set a key. On a machine with a `config` file and no `config.local`, setup offers to retire it. It shows each step, and asks once:
+#### Old Ghostty files
 
-1. Compare each setting line of `config` with the lines of the fragments and the block. Ignore comments, blank lines, and the spaces at the ends of a line. A line with the same key and another value is a different line.
+Two kinds of old file hold lines outside the block. Ghostty loads the includes after the whole file, so the repo values override these lines, and the lines are lost where both set a key.
+
+- The legacy `config` file. Ghostty reads it before `config.ghostty`. Mark's Fedora desktop has one.
+- A `config.ghostty` that the old installer copied in full, before this design. Every machine that installed the `ghostty` module has one, including the Mac. After the block is added, the file holds the block and then the old full copy.
+
+On a machine with one of these files and no `config.local`, setup offers to retire it. It shows each step, and asks once. For a `config.ghostty`, the lines of the old copy that are outside the block are the lines to compare, and the block stays:
+
+1. Compare each setting line of the file with the lines of the fragments and the block. Ignore comments, blank lines, and the spaces at the ends of a line. A line with the same key and another value is a different line.
 2. Put the lines that the repo lacks into `config.local`. If there are none, make no `config.local`.
-3. Move `config` to the backup folder, so that Ghostty no longer reads it.
+3. For `config`: move it to the backup folder, so that Ghostty no longer reads it. For `config.ghostty`: back it up, and remove the lines that are outside the block, so that only the block stays.
 
-A no keeps the file as it is, and doctor reports it each time. If `config.local` already exists, setup does not write to it. It shows the lines and leaves them for Mark. On Mark's Fedora desktop, the file has 12 setting lines, and the repo holds all of them (checked 2027-01-02). The step makes no `config.local`.
+A no keeps the file as it is, and doctor reports it each time. Found in a staff review on 2027-01-02: the first version of this plan covered only `config`. If `config.local` already exists, setup does not write to it. It shows the lines and leaves them for Mark. On Mark's Fedora desktop, the file has 12 setting lines, and the repo holds all of them (checked 2027-01-02). The step makes no `config.local`.
 
 ### Class 2: seeded (Zed, VS Code)
 
@@ -108,12 +115,14 @@ An app that rewrites its file makes the file count as edited, and updates stop u
 ### Phase 1: layered Ghostty (accepted)
 
 1. [ ] Make Ghostty a block module in the table of [0009](../archive/proposals/0009-module-table.md). Move `ghostty` from `APP_MODULES` to `BLOCK_MODULES` (setting `GHOSTTY_CONFIG`, position `top`, comment `#`, mode `644`), and remove `skip_app_ghostty`. The folder of a block module is at the repo root, so move `apps/ghostty/` to `ghostty/`. Split `config.ghostty` into `shared.ghostty`, `darwin.ghostty`, and `linux.ghostty`, and write `ghostty/block.in` with the body above. Add `@OS@` (`darwin` or `linux`, from `uname -s`) to `render`. The module then installs the fragments, and sets the block, with no new engine code. Files: `lib/configs.sh` (`render`), `lib/modules.sh`, `ghostty/`. Not: the Zed and VS Code paths. Done when: with a fake `uname` for Darwin and for Linux, the block names only the fragment for that OS, and `config.local` comes last.
-2. [ ] The legacy `config` file: the three steps above, after a yes. Done when: a test file with one extra line gives a `config.local` with only that line, and a test file with no extra line gives none. In both, the original is in the backup folder.
-3. [ ] Tests in `tests/configs_test.sh`: both systems, a `config.ghostty` with lines outside the block, uninstall (the block goes, the other lines stay), and the legacy file. A check with the real `ghostty +show-config` (`need ghostty`) that a `config.local` value wins. CI does not install Ghostty, so that check skips there.
-4. [ ] Documents: `apps/ghostty/README.md`, README (Layout, Install), `install.conf.example`, `planning/overview.md`, `planning/decisions.md`.
+2. [ ] The legacy `config` file: the three steps above, after a yes. Done when: for each of the two old files, a test file with one extra line gives a `config.local` with only that line, and a test file with no extra line gives none. In both, the original is in the backup folder, and for `config.ghostty` only the block stays.
+3. [ ] A check for the Ghostty file: a `ghostty` case in `validate` that runs `ghostty +validate-config --config-file=FILE` when `ghostty` is installed, and passes when it is not. **Tested** 2027-01-02 on Ghostty 1.3.1: it exits 0 for a good file, and 1 with the line and the key for an unknown key. A missing `?` include is not an error, and a missing include with no `?` is not tested. The fragments must be in place before the check, so test the order in `install`. Done when: a fragment with a bad key makes the install restore the old `config.ghostty`.
+4. [ ] Tests in `tests/configs_test.sh`: both systems, a `config.ghostty` with lines outside the block, uninstall (the block goes, the other lines stay), and the legacy file. A check with the real `ghostty +show-config` (`need ghostty`) that a `config.local` value wins. CI does not install Ghostty, so that check skips there.
+5. [ ] Documents: `apps/ghostty/README.md`, README (Layout, Install), `install.conf.example`, `planning/overview.md`, `planning/decisions.md`.
 
 ### Phase 2: seeded Zed and VS Code (accepted)
 
+0. [ ] Before the code: find out if Zed rewrites its settings file, and when. **Not tested** yet. Open Zed, change a setting in its window, and compare the file with the repo file. The repo file has keys that look app-made (`favorite_models`, `model_parameters`, `anthropic_retention`). Remove from the repo file each key that only the app wrote, so that the repo holds only settings that Mark chose. If Zed rewrites the file on each start, every machine would show "edited here" at once, and the report would be noise. Then decide with Mark if the six-row table is worth its code, or if a smaller form is enough. Found in a staff review on 2027-01-02.
 1. [ ] Save the seed, and make `install_app` use the table above for the `zed` and `vscode` rows of `APP_MODULES`. Leave `seeds` out of the installed-files check (the `diff -rq -x backups -x .mbconfigs` line), or doctor reports it as an extra folder. `copy_files` replaces only the folders that it names, so `seeds/` stays. Files: `lib/configs.sh`. Done when: each row of the table shows its result in a test.
 2. [ ] Tests in `tests/configs_test.sh`: the six rows, `--force` with a backup, the adopt rule, and uninstall (the seed goes, the user's file stays). Command: `tests/configs_test.sh`, also with `MBC_TEST_BASH=/bin/bash`.
 3. [ ] Documents: `planning/overview.md` (the rule and the app row), `planning/decisions.md`, README (Install, Check this machine), `apps/zed/README.md`, `apps/vscode/README.md`.
