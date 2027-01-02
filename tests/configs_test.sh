@@ -73,7 +73,7 @@ test_setup_rejects_bad_arguments() {
   setup_sh doctor git
   check 'grep -q "cannot go with other steps" "$T/out"' "accepted doctor with a step"
   setup_sh git --yes
-  check 'grep -q "only with configs and uninstall" "$T/out"' "accepted --yes with git"
+  check 'grep -q "only with configs, update, and uninstall" "$T/out"' "accepted --yes with git"
   setup_sh configs --bogus
   check 'grep -q "unknown option: --bogus" "$T/out"' "accepted an unknown option"
   setup_sh configs --modules

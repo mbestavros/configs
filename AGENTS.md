@@ -9,6 +9,7 @@ This repo holds shared configs for zsh, git, vim, tmux, ssh, and some apps. `./s
 | Run the tests | `tests/configs_test.sh`, `tests/setup_test.sh`, and `tests/prompt_test.sh` |
 | Check this machine | `./setup.sh doctor` |
 | Guided setup, with no changes | `./setup.sh </dev/null` |
+| Apply the repo after a pull | `./setup.sh update` (use `</dev/null` to see the plan and change nothing) |
 | Preview an install | `./setup.sh doctor --diff`, with the settings options for other settings |
 | Check shell syntax | `bash -n setup.sh lib/*.sh tools/prompt.sh` |
 | Lint the scripts | `shellcheck setup.sh lib/*.sh tests/*.sh tools/*.sh` |

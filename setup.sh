@@ -18,6 +18,7 @@ usage() {
   cat <<'EOF'
 Usage: ./setup.sh [STEP...] [options]
        ./setup.sh doctor [options]
+       ./setup.sh update [options]
        ./setup.sh uninstall [options]
        ./setup.sh prompt
 
@@ -47,6 +48,9 @@ Commands:
   doctor               Check each step. Change nothing. Exit 0 when each step
                        is done, 1 when a step needs action. The options show
                        what an install with other settings would change.
+  update               Apply the repo to the modules that you chose. Pull the repo
+                       first (update says when it is behind). Asks before it
+                       changes a file.
   uninstall            Remove the marked blocks and the skill links. Show the
                        changes, then ask.
   prompt               Preview the zsh prompt, zsh/oh-my-posh.json, and the
@@ -66,6 +70,9 @@ Options:
   -h, --help           Show this help.
 
 If the input ends (for example, </dev/null), each question gets the answer no.
+
+update never runs git pull. It refuses to run until setup asked which modules
+to install.
 
 The configs step asks which modules to install, once. Run ./setup.sh configs
 to choose again. --modules, --set MODULES=..., and --config are answers already.
@@ -97,7 +104,7 @@ while [ $# -gt 0 ]; do
       ENGINE_OPTS+=("$1" "$2"); shift ;;
     -h|--help) usage; exit 0 ;;
     -*) usage >&2; die "unknown option: $1" ;;
-    doctor|uninstall|prompt)
+    doctor|update|uninstall|prompt)
       [ -z "$COMMAND$ONLY" ] || die "$1 cannot go with other steps or commands"
       COMMAND=$1 ;;
     *)
@@ -107,8 +114,8 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-if [ "$YES" = 1 ] && [ "$COMMAND" != uninstall ] && [ "$ONLY" != configs ]; then
-  die "--yes works only with configs and uninstall"
+if [ "$YES" = 1 ] && [ "$COMMAND" != uninstall ] && [ "$COMMAND" != update ] && [ "$ONLY" != configs ]; then
+  die "--yes works only with configs, update, and uninstall"
 fi
 
 engine() { "$BASH" "$REPO_DIR/lib/configs.sh" "$@" ${ENGINE_OPTS[@]+"${ENGINE_OPTS[@]}"}; }
@@ -609,6 +616,45 @@ run_step() {
   fi
 }
 
+# manual_steps: list the manual steps that the steps asked for.
+manual_steps() {
+  local line
+  [ -n "$MANUAL" ] || return 0
+  section "Manual steps"
+  while IFS= read -r line; do [ -z "$line" ] || note "- $line"; done <<<"$MANUAL"
+}
+
+# update: apply the saved choices after Mark pulled the repo. It asks no
+# question about the modules, and it never runs git pull or git fetch.
+update() {
+  local text rc=0
+  load_settings
+  if [ "$MODULES_GIVEN" = 0 ] && [ -z "$MODULES_SEEN" ]; then
+    die "setup did not ask which modules to install on this machine. Run ./setup.sh configs first."
+  fi
+  MODULES_GIVEN=1
+  printf 'mbconfigs update\n\n'
+  text=$(engine clone) || rc=$?
+  case $rc in
+    0|3) row "Clone" "$text" ;;
+    *) exit 1 ;;
+  esac
+  if [ "$rc" = 3 ]; then
+    printf '\nThe clone is behind its upstream. Setup does not pull. Run:\n  git -C %s pull --ff-only\nThen run ./setup.sh update again.\n' "$(short "$REPO_DIR")"
+    exit 1
+  fi
+  if [ "$YES" = 1 ]; then
+    printf '\n'
+    engine install
+    return
+  fi
+  printf '\n'
+  run_step configs configs || printf '\nStopped.\n'
+  manual_steps
+  print_warnings
+  case $RESULTS in *" failed"*) return 1 ;; esac
+}
+
 guided() {
   local steps=${ONLY:-$STEPS} step line n=0 total=0
   if [ "$YES" = 1 ]; then engine install; return; fi
@@ -625,10 +671,7 @@ guided() {
   done
   section "Summary"
   for step in $steps; do row "$step" "$(result_of "$step")"; done
-  if [ -n "$MANUAL" ]; then
-    section "Manual steps"
-    while IFS= read -r line; do [ -z "$line" ] || note "- $line"; done <<<"$MANUAL"
-  fi
+  manual_steps
   print_warnings
   case $RESULTS in *" failed"*) return 1 ;; esac
 }
@@ -642,6 +685,7 @@ prompt_tool() {
 
 case $COMMAND in
   doctor) doctor ;;
+  update) update ;;
   prompt) prompt_tool ;;
   uninstall) confirm uninstall "Remove the blocks and links?" n ;;
   *) guided ;;

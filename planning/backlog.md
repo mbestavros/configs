@@ -49,7 +49,7 @@ waits for him.
 
 In this order. Mark accepted the three proposals on 2027-01-02.
 
-1. [0008](proposals/0008-remember-modules.md) phases 2 and 3: `./setup.sh update`, then the new-module notice. Phase 1 (the module question) is done.
+1. [0008](proposals/0008-remember-modules.md) phase 3: the new-module notice in doctor and `update`. Phases 1 and 2 are done.
 2. [0007](proposals/0007-app-configs.md) phases 1 and 2: layered Ghostty, then seeded Zed and VS Code.
 
 0008 phase 1 is done, so B2 and B5 can be decided now.

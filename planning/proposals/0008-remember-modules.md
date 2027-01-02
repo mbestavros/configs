@@ -82,11 +82,11 @@ It does not run the other steps. `./setup.sh` still runs all of them. The zsh `u
 2. [x] Tests: the question with answers, the saved list, the list with no input, and `--modules` as an override. Files: `tests/setup_test.sh`, `tests/configs_test.sh`. Command: the two test files, also with `MBC_TEST_BASH=/bin/bash`.
 3. [x] Documents: README (New machine, Choose what to install), `install.conf.example`, `planning/overview.md`.
 
-### Phase 2: the update command (accepted)
+### Phase 2: the update command (done)
 
-1. [ ] Add `./setup.sh update`: show the clone state, run the install with the saved list, show the manual steps. Files: `setup.sh`. Done when: in a test clone that is one commit behind its `origin` ref, update says to pull and shows the command; with the clone current, the installed files change only for the saved modules.
-2. [ ] Tests with a temp clone and a fake `origin`. The tests run no `git pull` and no `git fetch`.
-3. [ ] Documents: README (Install), the usage text, `AGENTS.md` (Commands).
+1. [x] Add `./setup.sh update`: show the clone state, run the install with the saved list, show the manual steps. Files: `setup.sh`. Done when: in a test clone that is one commit behind its `origin` ref, update says to pull and shows the command; with the clone current, the installed files change only for the saved modules. Built as follows. `update` is a command, like `doctor`. It refuses, with `die`, when `MODULES_SEEN` is empty and no module list was given, because setup did not ask yet. The engine has an action `clone`. It prints the clone state and exits 3 when the clone is behind its upstream, so that `setup.sh` tells "behind" from an error. When the clone is behind, `update` stops with exit 1. Otherwise it runs the `configs` step (`run_step`) with the module question off. `--yes` makes it install with no question. `update` runs no `git pull` and no `git fetch`. A test puts a fake `git` on `PATH` that logs each call, shows that the log is not empty, and shows that it has no pull or fetch. Changing `update` to fetch made that test fail.
+2. [x] Tests with a temp clone and a fake `origin`. The tests run no `git pull` and no `git fetch`.
+3. [x] Documents: README (Install), the usage text, `AGENTS.md` (Commands).
 
 ### Phase 3: new modules (accepted)
 

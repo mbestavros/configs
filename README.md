@@ -45,7 +45,7 @@ A step that is done prints one line. A step that needs action shows its state an
 `./setup.sh configs` copies the config fragments to `~/.config/mbconfigs` and adds a marked block to each dotfile that loads them. It does not replace your dotfiles. Your own settings stay in your files and override the shared ones.
 
 - Your dotfiles point at `~/.config/mbconfigs`, not at the clone. You can move or delete the clone after install.
-- To update, pull the repo and run `./setup.sh configs` again. It replaces each block in place. Add `--yes` to install with no question.
+- To update, pull the repo (`git pull --ff-only`), then run `./setup.sh update`. It applies the repo to the modules that you chose, and it asks nothing about the modules. It replaces each block in place, and asks before it changes a file. Add `--yes` to update with no question. `update` says when the clone is behind its upstream, and shows the pull command. It never runs `git pull` or `git fetch`, and it does not use the network. It refuses to run until setup has asked which modules to install (see Choose what to install). Your shell also has an `update` function that upgrades system packages. It is another command.
 - Before it changes a file, it saves a backup in `~/.config/mbconfigs/backups/`. It checks each file after the change and restores the backup if the check fails.
 - If a dotfile already has a conflicting setting, it skips that module and tells you why. Use `--force` to install it anyway.
 - To remove the blocks, run `./setup.sh uninstall`.

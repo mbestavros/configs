@@ -192,7 +192,7 @@ test_doctor_uses_the_options() {
 test_doctor_rejects_yes() {
   setup
   check '! setup_sh doctor --yes' "doctor accepted --yes"
-  check 'grep -q "only with configs and uninstall" "$T/out"' "no reason for the error"
+  check 'grep -q "only with configs, update, and uninstall" "$T/out"' "no reason for the error"
   teardown
 }
 
@@ -473,6 +473,107 @@ test_module_question_hints_at_apps_on_the_machine() {
   MBC_APP_DIRS="$T/apps" setup_sh configs </dev/null
   check 'grep -q "\[ \] zed  .*Found on this machine\." "$T/out"' "Zed.app is not found"
   check '! grep -q "\[ \] ghostty  .*Found on this machine" "$T/out"' "ghostty found with no app"
+  teardown
+}
+
+# make_clone: copy the working tree of the repo to $T/clone, a git clone of
+# $T/origin.git, so that the tests run setup.sh from a clone that they can change.
+# The real git is in $T/gitbin, and a fake git in $T/bin logs each call, so that
+# a test can check that update never runs git pull or git fetch.
+make_clone() {
+  mkdir -p "$T/clone" "$T/gitbin"
+  ln -sf "$(command -v git)" "$T/gitbin/git"
+  (cd "$REPO_DIR" && tar --exclude=.git -cf - .) | (cd "$T/clone" && tar -xf -)
+  git -C "$T/clone" init -q -b master
+  git -C "$T/clone" add -A
+  git -C "$T/clone" commit -q -m first
+  git clone -q --bare "$T/clone" "$T/origin.git"
+  git -C "$T/clone" remote add origin "$T/origin.git"
+  git -C "$T/clone" fetch -q origin
+  git -C "$T/clone" branch -q --set-upstream-to=origin/master master
+  fake git 'echo "$*" >> "$S/git.log"; exec '"$T/gitbin/git"' "$@"'
+  SETUP="$T/clone/setup.sh"
+}
+# origin_gets_a_commit: another clone pushes one commit to origin. Then this
+# clone fetches (the test does it, not setup) and is one commit behind.
+origin_gets_a_commit() {
+  git clone -q "$T/origin.git" "$T/other"
+  printf '# new\n' >> "$T/other/zsh/aliases.zsh"
+  git -C "$T/other" commit -q -am second
+  git -C "$T/other" push -q origin master
+  git -C "$T/clone" fetch -q origin
+  : > "$T/state/git.log"
+}
+
+test_update_says_to_pull_when_the_clone_is_behind() {
+  setup
+  make_clone
+  printf 'zsh git\ny\n' | setup_sh configs
+  origin_gets_a_commit
+  setup_sh update </dev/null
+  check 'grep -q "Clone  *.*1 commit behind origin/master" "$T/out"' "update did not say that the clone is behind"
+  check 'grep -q "^  git -C .* pull --ff-only$" "$T/out"' "update did not show the pull command"
+  check 'grep -q "Then run ./setup.sh update again" "$T/out"' "update did not say what to do next"
+  check '[ -s "$T/state/git.log" ]' "the fake git logged no call, so the check for pull and fetch proves nothing"
+  check '! grep -qE "(^| )(pull|fetch)( |$)" "$T/state/git.log"' "update ran git pull or git fetch"
+  check '! setup_sh update </dev/null' "update exit 0 with a clone that is behind"
+  check '! grep -q "configs  " "$T/out"' "update went on with a clone that is behind"
+  git -C "$T/clone" merge -q --ff-only origin/master
+  setup_sh update </dev/null
+  check '! grep -q "behind" "$T/out"' "update says behind after the pull"
+  teardown
+}
+
+test_update_applies_the_saved_modules_only() {
+  setup
+  make_clone
+  printf 'zsh git\ny\n' | setup_sh configs
+  check '[ ! -e "$HOME/.tmux.conf" ]' "the module tmux was not chosen"
+  setup_sh update </dev/null
+  check 'grep -q "configs  *done: the installed configs match the clone" "$T/out"' "update did not say that the configs match"
+  check '! grep -q "Modules to install" "$T/out"' "update asked the module question"
+  printf '# changed\n' >> "$T/clone/zsh/aliases.zsh"
+  git -C "$T/clone" commit -q -am "change the aliases"
+  printf 'y\n' | setup_sh update
+  check 'grep -q "changed" "$HOME/.config/mbconfigs/zsh/aliases.zsh"' "update did not install the change"
+  check 'grep -q "configs  *changed" "$T/out"' "update did not say that configs changed"
+  check '! grep -q "Modules to install" "$T/out"' "update asked the module question after a change"
+  check '[ ! -e "$HOME/.tmux.conf" ] && [ ! -e "$HOME/.vimrc" ]' "update installed a module that was not chosen"
+  check 'grep -qF "MODULES=zsh\ git" "$HOME/.config/mbconfigs/install.conf"' "update changed the saved list"
+  check '! grep -qE "(^| )(pull|fetch)( |$)" "$T/state/git.log"' "update ran git pull or git fetch"
+  teardown
+}
+
+test_update_asks_before_it_changes_a_file() {
+  setup
+  make_clone
+  printf 'zsh git\ny\n' | setup_sh configs
+  printf '# changed\n' >> "$T/clone/zsh/aliases.zsh"
+  git -C "$T/clone" commit -q -am "change the aliases"
+  setup_sh update </dev/null
+  check 'grep -q "Continue?" "$T/out"' "update did not ask"
+  check '! grep -q "changed" "$HOME/.config/mbconfigs/zsh/aliases.zsh"' "update changed a file with no answer"
+  setup_sh update --yes
+  check 'grep -q "changed" "$HOME/.config/mbconfigs/zsh/aliases.zsh"' "update --yes did not install the change"
+  teardown
+}
+
+test_update_refuses_until_setup_asked_about_the_modules() {
+  setup
+  make_clone
+  check '! setup_sh update </dev/null' "update exit 0 on a machine that setup did not ask"
+  check 'grep -q "did not ask which modules" "$T/out"' "no reason given"
+  check '[ ! -e "$HOME/.config/mbconfigs" ]' "update wrote files on a machine that setup did not ask"
+  setup_sh update --modules "zsh" </dev/null
+  check '! grep -q "did not ask which modules" "$T/out"' "update refused with --modules"
+  teardown
+}
+
+test_update_does_not_go_with_other_steps() {
+  setup
+  check '! setup_sh update git </dev/null' "update accepted a step"
+  check '! setup_sh git update </dev/null' "a step accepted update"
+  check '! setup_sh packages --yes </dev/null' "--yes still works for packages"
   teardown
 }
 

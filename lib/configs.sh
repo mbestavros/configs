@@ -31,6 +31,9 @@ Actions:
   uninstall            Remove the marked blocks and the skill links.
   check                Compare the installed configs with the clone. Exit 0
                        when they match, 1 when an install would change a file.
+  clone                Print the state of the clone. Exit 3 when it is behind
+                       its upstream (from the refs that it has, with no
+                       network).
   settings             Print the resolved settings as KEY=value lines.
   save                 Write MBC_DIR/install.conf with the settings. Change
                        nothing else.
@@ -95,7 +98,7 @@ DRY_RUN=0 DIFF=0 FORCE=0 CONFIG_FILE=""
 OVERRIDES=()
 ACTION=${1:-}
 case $ACTION in
-  install|uninstall|check|settings|save) shift ;;
+  install|uninstall|check|clone|settings|save) shift ;;
   -h|--help) usage; exit 0 ;;
   *) usage >&2; die "unknown action: $ACTION" ;;
 esac
@@ -825,6 +828,13 @@ check() {
   [ "$DIFF" = 1 ] || printf 'To see the exact lines, add --diff.\n'
   exit 1
 }
+
+if [ "$ACTION" = clone ]; then
+  printf '%s\n' "$(clone_state)"
+  behind=$(git -C "$REPO_DIR" rev-list --count 'HEAD..@{upstream}' 2>/dev/null || true)
+  [ "${behind:-0}" -eq 0 ] || exit 3
+  exit 0
+fi
 
 if [ "$ACTION" = check ]; then
   DRY_RUN=1
