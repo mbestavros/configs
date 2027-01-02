@@ -15,11 +15,30 @@ vim|VIMRC|top|"|644
 tmux|TMUX_CONF|top|#|644
 ssh|SSH_CONFIG|top|#|600'
 
-# The modules that are not block modules yet.
-OTHER_MODULES="ssh-agent ghostty zed vscode skills"
+# An app module copies an app config to the target if no file exists. The
+# installer does not change the file after that. Each line: name|setting of
+# the target file|the file in the repo. A module can define skip_app_NAME, which
+# runs with the target file and returns 0 to skip the module.
+APP_MODULES='ghostty|GHOSTTY_CONFIG|apps/ghostty/config.ghostty
+zed|ZED_SETTINGS|apps/zed/settings.json
+vscode|VSCODE_SETTINGS|apps/vscode/settings.json'
 
-# block_names: the name of each block module, one on each line.
+# A link module links each item of the repo folder NAME into each folder of a
+# setting (folders separated by colons). An item is a folder that has the file
+# in the marker field. Each line: name|setting of the folders|noun of an item|
+# marker file|title of the section
+LINK_MODULES='skills|SKILL_DIRS|skill|SKILL.md|Agent skills'
+
+# ssh-agent installs no file. The zsh module loads zsh/ssh-agent.zsh when
+# the module is in the list (MBC_MODULES in settings.zsh).
+OTHER_MODULES="ssh-agent"
+
+# block_names, app_names, link_names: the name of each module, one on each line.
 block_names() { printf '%s\n' "$BLOCK_MODULES" | cut -d'|' -f1; }
+app_names() { printf '%s\n' "$APP_MODULES" | cut -d'|' -f1; }
+link_names() { printf '%s\n' "$LINK_MODULES" | cut -d'|' -f1; }
 
-# known_modules: each module on one line, separated by spaces.
-known_modules() { printf '%s %s' "$(block_names | tr '\n' ' ' | sed 's/ $//')" "$OTHER_MODULES"; }
+# known_modules: each module, separated by spaces.
+known_modules() {
+  printf '%s' "$(block_names | tr '\n' ' ')$OTHER_MODULES $(app_names | tr '\n' ' ')$(link_names | tr '\n' ' ')" | sed 's/ $//'
+}

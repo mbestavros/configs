@@ -615,6 +615,19 @@ test_each_module_is_in_the_docs_and_the_repo() {
     check 'case $pos in top|bottom) true ;; *) false ;; esac' "module $name: position $pos is not top or bottom"
     check 'case $mode in 600|644) true ;; *) false ;; esac' "module $name: unexpected mode $mode"
   done < "$T/table"
+  bash -c '. "$1/lib/modules.sh"; printf "%s\n" "$APP_MODULES"' _ "$REPO_DIR" > "$T/table"
+  while IFS='|' read -r name key src; do
+    check '[ -f "$REPO_DIR/$src" ]' "app module $name: $src is not in the repo"
+    check 'grep -q "^$key=" "$T/settings"' "app module $name: setting $key is not a saved setting"
+    check 'grep -q "^$key=" "$REPO_DIR/install.conf.example"' "install.conf.example does not show $key"
+  done < "$T/table"
+  bash -c '. "$1/lib/modules.sh"; printf "%s\n" "$LINK_MODULES"' _ "$REPO_DIR" > "$T/table"
+  while IFS='|' read -r name key noun marker title; do
+    check '[ -d "$REPO_DIR/$name" ]' "link module $name: no folder in the repo"
+    check 'grep -q "^$key=" "$T/settings"' "link module $name: setting $key is not a saved setting"
+    check 'grep -q "^$key=" "$REPO_DIR/install.conf.example"' "install.conf.example does not show $key"
+    check 'ls "$REPO_DIR/$name"/*/"$marker" >/dev/null 2>&1' "link module $name: no item has $marker"
+  done < "$T/table"
   teardown
 }
 

@@ -49,9 +49,8 @@ waits for him.
 
 In this order. Mark accepted the three proposals on 2027-01-02.
 
-1. [0009](proposals/0009-module-table.md) phase 2: move the app modules and skills into the table. Phase 1 (the block modules) is done.
-2. [0008](proposals/0008-remember-modules.md) phases 1 to 3: the module question, `./setup.sh update`, new modules.
-3. [0007](proposals/0007-app-configs.md) phases 1 and 2: layered Ghostty, then seeded Zed and VS Code.
+1. [0008](proposals/0008-remember-modules.md) phases 1 to 3: the module question, `./setup.sh update`, new modules.
+2. [0007](proposals/0007-app-configs.md) phases 1 and 2: layered Ghostty, then seeded Zed and VS Code.
 
 0008 affects B2 and B5. Decide them after 0008 phase 1.
 

@@ -53,7 +53,11 @@ A module that puts a marked block in a file of the user is a block module. Use `
 5. `install.conf.example` and `README.md` (the module lists and the Layout table). `test_each_module_is_in_the_docs_and_the_repo` fails when a module, its setting, or its `block.in` is missing.
 6. `tests/configs_test.sh`: install, override, and uninstall tests.
 
-The other modules (`ssh-agent`, the app modules, and `skills`) are not block modules yet. They are in `OTHER_MODULES` in `lib/modules.sh`, and their code is in `lib/configs.sh`. See [0009](planning/proposals/0009-module-table.md).
+Two other kinds of module have a table in `lib/modules.sh` too. Use the same places, with these differences:
+
+- An app module (a config that is copied if none exists) is a row in `APP_MODULES`: the name, the setting of the target file, and the file in `apps/`. It does not have a `block.in`. A function `skip_app_NAME` can skip the module (Ghostty has one, for its old file name).
+- A link module (links into folders) is a row in `LINK_MODULES`. `skills` is the only one.
+- `ssh-agent` installs no file. It is in `OTHER_MODULES`, and the zsh module loads it.
 
 ### Agent skills
 

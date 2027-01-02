@@ -56,10 +56,15 @@ History: [0004](archive/proposals/0004-guided-setup.md), [0003](archive/proposal
 
 ## Installer
 
-- 2027-01-02: Each block module is one row in `lib/modules.sh`, and its block
-  body is `NAME/block.in`. The engine has no code for a single block module.
-  `OTHER_MODULES` lists the modules that are not block modules yet
-  ([0009](proposals/0009-module-table.md), Mark).
+- 2027-01-02: Each module is a row in a table in `lib/modules.sh`: a block
+  module (`BLOCK_MODULES`, with its block body in `NAME/block.in`), an app
+  module (`APP_MODULES`, copy a config if none exists), or a link module
+  (`LINK_MODULES`, skills). The engine has no code for a single module, apart
+  from the validators, `prepare_NAME`, and `skip_app_NAME` functions. `ssh-agent`
+  installs no file and is in `OTHER_MODULES`. 0007 changes Ghostty to a block
+  module and Zed and VS Code to a seeded kind (Mark).
+
+History: [0009](archive/proposals/0009-module-table.md).
 - 2026-12-26: The skills module links each skill into each `SKILL_DIRS`
   folder. Skills use only the portable Agent Skills format (Mark).
 

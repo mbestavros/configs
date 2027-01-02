@@ -1,7 +1,7 @@
 # 0008: Remember the module choices: a guided module question and an update command
 
 Status: accepted (2027-01-02). Read when: you change how setup chooses modules, the `configs` step, the saved `install.conf`, or you add an update command.
-Context: [overview.md](../overview.md), "What goes where". Related: [0007](0007-app-configs.md), backlog B2 and B5.
+Context: [overview.md](../overview.md), "What goes where". Related: [0007](0007-app-configs.md), backlog B2 and B5. History: [0009](../archive/proposals/0009-module-table.md).
 
 ## Problem
 

@@ -72,8 +72,11 @@ VIMRC="$HOME/.vimrc"
 # shellcheck disable=SC2034 # The same.
 TMUX_CONF="$HOME/.tmux.conf"
 SSH_CONFIG="$HOME/.ssh/config"
+# shellcheck disable=SC2034 # The next three settings are read through ${!key} with the tables in lib/modules.sh.
 GHOSTTY_CONFIG="$XDG/ghostty/config.ghostty"
+# shellcheck disable=SC2034 # The same.
 ZED_SETTINGS="$XDG/zed/settings.json"
+# shellcheck disable=SC2034 # The same.
 case $(uname -s) in
   Darwin) VSCODE_SETTINGS="$HOME/Library/Application Support/Code/User/settings.json" ;;
   *) VSCODE_SETTINGS="$XDG/Code/User/settings.json" ;;
@@ -343,34 +346,36 @@ title() {
   fi
 }
 
-# ---Agent skills---
-# Each skill folder in MBC_DIR/skills gets a symlink in each SKILL_DIRS folder.
+# ---Link modules---
+# Each item in MBC_DIR/NAME gets a symlink in each folder of the module's
+# setting. The variables LINK_MOD, LINK_DIRS, LINK_NOUN, and LINK_MARKER are the
+# fields of the module that link_modules is working on.
 
-# for_skill_dirs FUNC ARG: run FUNC DIR ARG for each SKILL_DIRS folder.
-for_skill_dirs() {
+# for_link_dirs FUNC ARG: run FUNC DIR ARG for each folder in LINK_DIRS.
+for_link_dirs() {
   local d
   while IFS= read -r d; do
     [ -n "$d" ] && "$1" "$d" "$2"
-  done < <(printf '%s\n' "$SKILL_DIRS" | tr ':' '\n')
+  done < <(printf '%s\n' "$LINK_DIRS" | tr ':' '\n')
 }
 
-repo_skills() {
+repo_items() {
   local d names=""
-  for d in "$REPO_DIR"/skills/*/; do
-    [ -f "$d/SKILL.md" ] || continue
+  for d in "$REPO_DIR/$LINK_MOD"/*/; do
+    [ -f "$d/$LINK_MARKER" ] || continue
     d=${d%/}; names="${names:+$names }${d##*/}"
   done
   printf '%s' "$names"
 }
 
-# unlink_skills DIR KEEP: remove links in DIR into MBC_DIR/skills, except KEEP.
-# shellcheck disable=SC2329 # Called through for_skill_dirs.
-unlink_skills() {
+# unlink_items DIR KEEP: remove links in DIR into MBC_DIR/NAME, except KEEP.
+# shellcheck disable=SC2329 # Called through for_link_dirs.
+unlink_items() {
   local dir=$1 keep=$2 link
   [ -d "$dir" ] || return 0
   for link in "$dir"/*; do
     [ -L "$link" ] || continue
-    case $(readlink "$link") in "$MBC_DIR/skills/"*) ;; *) continue ;; esac
+    case $(readlink "$link") in "$MBC_DIR/$LINK_MOD/"*) ;; *) continue ;; esac
     in_list "${link##*/}" "$keep" && continue
     if [ "$DRY_RUN" = 1 ]; then planned "$link" "remove the link"
     else rm -f "$link"; row "$link" "removed the link"
@@ -378,17 +383,17 @@ unlink_skills() {
   done
 }
 
-# link_skills DIR NAMES: link each skill in NAMES into DIR.
-# shellcheck disable=SC2329 # Called through for_skill_dirs.
-link_skills() {
+# link_items DIR NAMES: link each item in NAMES into DIR.
+# shellcheck disable=SC2329 # Called through for_link_dirs.
+link_items() {
   local dir=$1 name link src dest
   for name in $2; do
-    link="$dir/$name" src="$MBC_DIR/skills/$name"
+    link="$dir/$name" src="$MBC_DIR/$LINK_MOD/$name"
     if [ -L "$link" ] && [ "$(readlink "$link")" = "$src" ]; then
       row "$link" "no change"
     elif [ ! -e "$link" ] && [ ! -L "$link" ]; then
-      if [ "$DRY_RUN" = 1 ]; then planned "$link" "link the $name skill"
-      else mkdir -p "$dir"; ln -s "$src" "$link"; row "$link" "linked the $name skill"
+      if [ "$DRY_RUN" = 1 ]; then planned "$link" "link the $name $LINK_NOUN"
+      else mkdir -p "$dir"; ln -s "$src" "$link"; row "$link" "linked the $name $LINK_NOUN"
       fi
     elif [ "$FORCE" = 1 ]; then
       if [ "$DRY_RUN" = 1 ]; then planned "$link" "replace with a link (--force)"
@@ -404,6 +409,23 @@ link_skills() {
   done
 }
 
+# link_modules install|remove: link the items of each active module. With
+# remove, take away the links of each module.
+link_modules() {
+  local name key noun marker title items
+  while IFS='|' read -r name key noun marker title; do
+    LINK_MOD=$name LINK_DIRS=${!key} LINK_NOUN=$noun LINK_MARKER=$marker
+    section "$title"
+    if [ "$1" = install ] && in_list "$name" "$ACTIVE"; then
+      items=$(repo_items)
+      for_link_dirs unlink_items "$items"
+      for_link_dirs link_items "$items"
+    else
+      for_link_dirs unlink_items ""
+    fi
+  done <<< "$LINK_MODULES"
+}
+
 # ---Uninstall---
 if [ "$ACTION" = uninstall ]; then
   title uninstall
@@ -411,8 +433,7 @@ if [ "$ACTION" = uninstall ]; then
   while IFS='|' read -r name key _; do
     remove_block "$name" "${!key}" report
   done <<< "$BLOCK_MODULES"
-  section "Agent skills"
-  for_skill_dirs unlink_skills ""
+  link_modules remove
   print_warnings
   printf '\nApp configs were not changed.\n'
   if [ "$DRY_RUN" != 1 ]; then
@@ -496,7 +517,7 @@ render() {
 # copy_files DIR: write the config fragments and the generated files to DIR.
 copy_files() {
   local dir=$1 d
-  for d in $(block_names) skills; do
+  for d in $(block_names) $(link_names); do
     rm -rf "${dir:?}/$d"
     cp -R "$REPO_DIR/$d" "$dir/$d"
     rm -f "${dir:?}/$d/block.in"
@@ -671,31 +692,26 @@ install_app() {
   fi
 }
 
-app_configs() {
-  section "App configs"
-  if in_list ghostty "$ACTIVE"; then
-    legacy="$(dirname "$GHOSTTY_CONFIG")/config"
-    if [ "$FORCE" != 1 ] && [ ! -e "$GHOSTTY_CONFIG" ] && [ -e "$legacy" ]; then
-      row "$legacy" "skipped: see warnings"
-      warn "Ghostty already has a config at $(short "$legacy"). Set GHOSTTY_CONFIG to it, or use --force."
-    else
-      install_app ghostty "$REPO_DIR/apps/ghostty/config.ghostty" "$GHOSTTY_CONFIG"
-    fi
-  fi
-  in_list zed "$ACTIVE" && install_app zed "$REPO_DIR/apps/zed/settings.json" "$ZED_SETTINGS"
-  in_list vscode "$ACTIVE" && install_app vscode "$REPO_DIR/apps/vscode/settings.json" "$VSCODE_SETTINGS"
-  return 0
+# skip_app_ghostty TARGET: Ghostty also reads an older file name, config.
+# Return 0 to skip the module, when that file exists and the new one does not.
+# shellcheck disable=SC2329 # app_configs calls it by name.
+skip_app_ghostty() {
+  local legacy
+  legacy="$(dirname "$1")/config"
+  [ "$FORCE" != 1 ] && [ ! -e "$1" ] && [ -e "$legacy" ] || return 1
+  row "$legacy" "skipped: see warnings"
+  warn "Ghostty already has a config at $(short "$legacy"). Set GHOSTTY_CONFIG to it, or use --force."
 }
 
-agent_skills() {
-  section "Agent skills"
-  if in_list skills "$ACTIVE"; then
-    SKILLS=$(repo_skills)
-    for_skill_dirs unlink_skills "$SKILLS"
-    for_skill_dirs link_skills "$SKILLS"
-  else
-    for_skill_dirs unlink_skills ""
-  fi
+app_configs() {
+  section "App configs"
+  local name key src
+  while IFS='|' read -r name key src; do
+    in_list "$name" "$ACTIVE" || continue
+    if declare -F "skip_app_$name" >/dev/null && "skip_app_$name" "${!key}"; then continue; fi
+    install_app "$name" "$REPO_DIR/$src" "${!key}"
+  done <<< "$APP_MODULES"
+  return 0
 }
 
 # ---Check---
@@ -786,7 +802,7 @@ check() {
   fi
   dotfile_blocks
   app_configs
-  agent_skills
+  link_modules install
   prompt_config_check
   print_warnings
   printf '\n'
@@ -820,7 +836,7 @@ dotfile_blocks
 plugin_report
 prompt_report
 app_configs
-agent_skills
+link_modules install
 print_warnings
 printf '\n'
 if [ "$DRY_RUN" = 1 ]; then

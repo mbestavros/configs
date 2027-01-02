@@ -1,7 +1,9 @@
+> Archived 2027-01-02. Not current. Current design: [decisions.md](../../decisions.md), "Installer", and "Add an installer module" in [AGENTS.md](../../../AGENTS.md).
+
 # 0009: Describe each module in one table, with three mechanisms
 
-Status: in-progress (2027-01-02). Read when: you add or change an installer module, or you change `lib/configs.sh`.
-Context: [0007](0007-app-configs.md), [0008](0008-remember-modules.md). The steps of "Add an installer module" are in [AGENTS.md](../../AGENTS.md).
+Status: done (2027-01-02). Read when: you add or change an installer module, or you change `lib/configs.sh`.
+Context: [0007](../../proposals/0007-app-configs.md), [0008](../../proposals/0008-remember-modules.md). The steps of "Add an installer module" are in [AGENTS.md](../../../AGENTS.md).
 
 ## Problem
 
@@ -20,8 +22,8 @@ What is already shared: `set_block`, `remove_block`, `backup`, `write_file`, the
 ## Goals
 
 - Each module is one row in a table. A new module of a known kind needs a row, a repo folder, and tests. It needs no new engine code.
-- There are three mechanisms: **block** (a marked block that points to the fragments: zsh, git, vim, tmux, ssh, and Ghostty by [0007](0007-app-configs.md)), **seeded** (Zed and VS Code, by 0007), and **link** (skills).
-- The table feeds the module list, the help text, the question of [0008](0008-remember-modules.md), its hint for an app, and a check that README and `install.conf.example` list each module.
+- There are three mechanisms: **block** (a marked block that points to the fragments: zsh, git, vim, tmux, ssh, and Ghostty by [0007](../../proposals/0007-app-configs.md)), **app** (copy an app config if none exists: Ghostty, Zed, and VS Code today; 0007 makes Zed and VS Code **seeded** and Ghostty a block module), and **link** (skills).
+- The table feeds the module list, the help text, the question of [0008](../../proposals/0008-remember-modules.md), its hint for an app, and a check that README and `install.conf.example` list each module.
 - No change in behavior. The tests that exist now are the check.
 
 ## Non-goals
@@ -40,7 +42,7 @@ The table is text in `lib/modules.sh`, one line for each module, with fields tha
 | (the folder) | The folder of the repo has the name of the module. `copy_files` installs it. |
 | `target` (the setting key, for example `ZSHRC`) | Where the block or the file goes |
 | `position`, `comment`, `mode` | `set_block` (block modules) |
-| (`block.in`) | The file `NAME/block.in` has the body of the block. `render` replaces `@MBC_DIR@`, `@TARGET@`, and `@SSH_KEY@`. `ssh/config.in` already did this with `@SSH_KEY@`, and now uses the same function. Phase 2 adds `@OS@` for Ghostty. |
+| (`block.in`) | The file `NAME/block.in` has the body of the block. `render` replaces `@MBC_DIR@`, `@TARGET@`, and `@SSH_KEY@`. `ssh/config.in` already did this with `@SSH_KEY@`, and now uses the same function. [0007](../../proposals/0007-app-configs.md) adds `@OS@` for Ghostty. |
 | `validate` | The name of the syntax check (`zsh -n`, `tmux source-file -n`, ...). This stays tool-specific code. |
 | `help`, `app` (the command, and on macOS the app name) | The usage text, the question and the hint of 0008 |
 
@@ -60,10 +62,13 @@ What stays as code: the validators, and two renders that are not the same for ea
 2. [x] Tests: a module that is in the table and not in the README, `install.conf.example`, the usage text, or the repo fails (`test_each_module_is_in_the_docs_and_the_repo`). A path with `&` or a space keeps its form in each block (`test_block_body_keeps_special_characters`). Files: `tests/configs_test.sh`. A new module with no docs failed six checks when tried.
 3. [x] Documents: `AGENTS.md` ("Add an installer module" has the block steps), `planning/decisions.md`.
 
-### Phase 2: the other two mechanisms (accepted)
+### Phase 2: the app and link modules (done)
 
-1. [ ] Move `seeded` (0007 phase 2) and `link` (skills) into the table. Done when: the tests pass, and `app_configs` and `agent_skills` hold no module name.
-2. [ ] Documents: `AGENTS.md`, README Layout.
+The build order is 0009, 0008, 0007, so the seeded mechanism does not exist yet. This phase moves what exists today. 0007 then changes the kind of each app module in the table. Mark agreed on 2027-01-02.
+
+1. [x] Add `APP_MODULES` (Ghostty, Zed, VS Code: name, the setting of the target file, the file in `apps/`) and the link module `skills` to `lib/modules.sh`. Make `app_configs`, `agent_skills`, the uninstall step, and the folder list of `copy_files` read the tables. The Ghostty check for a file with the old name becomes the function `skip_app_ghostty`. Done when: the tests pass with no change, the output on a temp home is the same as before, and `app_configs` and `link_modules` hold no module name. Checked 2027-01-02: the output of check, install, `--force`, and uninstall is the same as before in three cases (a fresh home; differing Zed and VS Code files, a foreign skill folder, and an old Ghostty file; two skill folders). The tests: 264 passed. A wrong path or setting in a row fails the table test and the existing tests. The link module `skills` has its own fields (the noun and the marker file of an item, and the title of its section) in place of names in the code. `ssh-agent` installs no file, so it stays in `OTHER_MODULES`.
+2. [x] Tests: a test for each app module and for `skills` with `install`, `check`, and `uninstall` (the existing tests), and the table test of phase 1 for the new rows. Files: `tests/configs_test.sh`.
+3. [x] Documents: `AGENTS.md`, README Layout, `planning/decisions.md`.
 
 ## Open questions
 

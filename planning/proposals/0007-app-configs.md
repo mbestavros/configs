@@ -1,7 +1,7 @@
 # 0007: Two classes of app config: layered Ghostty, and seeded Zed and VS Code
 
 Status: accepted (2027-01-02). Read when: you change `app_configs` or `install_app` in `lib/configs.sh`, a file in `apps/`, or the app row of the "What goes where" table in [overview.md](../overview.md).
-Context: [Fedora audit](../research/2027-01-01-fedora-audit.md), F8 to F12. Related: [0008](0008-remember-modules.md).
+Context: [Fedora audit](../research/2027-01-01-fedora-audit.md), F8 to F12. Related: [0008](0008-remember-modules.md). History: [0009](../archive/proposals/0009-module-table.md).
 
 ## Problem
 
@@ -107,14 +107,14 @@ An app that rewrites its file makes the file count as edited, and updates stop u
 
 ### Phase 1: layered Ghostty (accepted)
 
-1. [ ] Split `apps/ghostty/config.ghostty` into the three files. Install them under `MBC_DIR/ghostty/`. Call `set_block` for `config.ghostty`, with the body above. Files: `lib/configs.sh` (add `ghostty` to the folder list in `copy_files`; `app_configs`), `apps/ghostty/`. Not: the Zed and VS Code paths. Done when: with a fake `uname` for Darwin and for Linux, the block names only the fragment for that OS, and `config.local` comes last.
+1. [ ] Make Ghostty a block module in the table of [0009](../archive/proposals/0009-module-table.md). Move `ghostty` from `APP_MODULES` to `BLOCK_MODULES` (setting `GHOSTTY_CONFIG`, position `top`, comment `#`, mode `644`), and remove `skip_app_ghostty`. The folder of a block module is at the repo root, so move `apps/ghostty/` to `ghostty/`. Split `config.ghostty` into `shared.ghostty`, `darwin.ghostty`, and `linux.ghostty`, and write `ghostty/block.in` with the body above. Add `@OS@` (`darwin` or `linux`, from `uname -s`) to `render`. The module then installs the fragments, and sets the block, with no new engine code. Files: `lib/configs.sh` (`render`), `lib/modules.sh`, `ghostty/`. Not: the Zed and VS Code paths. Done when: with a fake `uname` for Darwin and for Linux, the block names only the fragment for that OS, and `config.local` comes last.
 2. [ ] The legacy `config` file: the three steps above, after a yes. Done when: a test file with one extra line gives a `config.local` with only that line, and a test file with no extra line gives none. In both, the original is in the backup folder.
 3. [ ] Tests in `tests/configs_test.sh`: both systems, a `config.ghostty` with lines outside the block, uninstall (the block goes, the other lines stay), and the legacy file. A check with the real `ghostty +show-config` (`need ghostty`) that a `config.local` value wins. CI does not install Ghostty, so that check skips there.
 4. [ ] Documents: `apps/ghostty/README.md`, README (Layout, Install), `install.conf.example`, `planning/overview.md`, `planning/decisions.md`.
 
 ### Phase 2: seeded Zed and VS Code (accepted)
 
-1. [ ] Save the seed, and make `install_app` use the table above for the `zed` and `vscode` modules. Leave `seeds` out of the installed-files check (the `diff -rq -x backups -x .mbconfigs` line), or doctor reports it as an extra folder. `copy_files` replaces only the folders that it names, so `seeds/` stays. Files: `lib/configs.sh`. Done when: each row of the table shows its result in a test.
+1. [ ] Save the seed, and make `install_app` use the table above for the `zed` and `vscode` rows of `APP_MODULES`. Leave `seeds` out of the installed-files check (the `diff -rq -x backups -x .mbconfigs` line), or doctor reports it as an extra folder. `copy_files` replaces only the folders that it names, so `seeds/` stays. Files: `lib/configs.sh`. Done when: each row of the table shows its result in a test.
 2. [ ] Tests in `tests/configs_test.sh`: the six rows, `--force` with a backup, the adopt rule, and uninstall (the seed goes, the user's file stays). Command: `tests/configs_test.sh`, also with `MBC_TEST_BASH=/bin/bash`.
 3. [ ] Documents: `planning/overview.md` (the rule and the app row), `planning/decisions.md`, README (Install, Check this machine), `apps/zed/README.md`, `apps/vscode/README.md`.
 
