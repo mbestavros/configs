@@ -21,6 +21,10 @@ MBC_DIR="$HOME/.config/mbconfigs"
 #   skills     Link the agent skills in skills/ into each SKILL_DIRS folder
 MODULES="zsh git vim tmux"
 
+# setup.sh saves the modules that existed when it last asked which ones to
+# install. Empty means that it did not ask yet. Do not edit it.
+MODULES_SEEN=""
+
 # packages: the Brewfile groups on macOS. core is always on. desktop adds
 # Ghostty and a Nerd Font. Empty: setup asks once and saves the answer.
 BREW_GROUPS=""

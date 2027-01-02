@@ -16,7 +16,7 @@ KNOWN_MODULES=$(known_modules)
 # The oldest oh-my-posh that the prompt config was tested with. An older one
 # ignores the keys that it does not know, with no error.
 OMP_MIN_VERSION=33.6.1
-CONF_KEYS="MBC_DIR MODULES BREW_GROUPS LOGIN_SHELL GREETING PROMPT_THEME GIT_SSH_PUSH SSH_KEY SSH_AGENT_SOCK SSH_AGENT_ONLY_REMOTE ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS SKILL_DIRS SKIP_STEPS"
+CONF_KEYS="MBC_DIR MODULES MODULES_SEEN BREW_GROUPS LOGIN_SHELL GREETING PROMPT_THEME GIT_SSH_PUSH SSH_KEY SSH_AGENT_SOCK SSH_AGENT_ONLY_REMOTE ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS SKILL_DIRS SKIP_STEPS"
 PATH_KEYS="MBC_DIR LOGIN_SHELL SSH_KEY SSH_AGENT_SOCK ZSHRC GITCONFIG VIMRC TMUX_CONF SSH_CONFIG GHOSTTY_CONFIG ZED_SETTINGS VSCODE_SETTINGS"
 
 usage() {
@@ -53,6 +53,10 @@ BACKED_UP=0
 XDG=${XDG_CONFIG_HOME:-$HOME/.config}
 MBC_DIR=${MBC_DIR:-$XDG/mbconfigs}
 MODULES="zsh git vim tmux"
+# The modules that existed when setup last asked which ones to install. Empty
+# means that setup did not ask yet. Only setup.sh sets it.
+# shellcheck disable=SC2034
+MODULES_SEEN=""
 # setup.sh reads these. The engine checks them and keeps them in install.conf.
 # An empty BREW_GROUPS means that setup did not ask yet.
 # shellcheck disable=SC2034
@@ -136,6 +140,7 @@ apply_overrides() {
 # once before loading it and once after, so the command line always wins.
 apply_overrides
 MBC_DIR=$(expand_tilde "$MBC_DIR")
+SAVED_CONF=0
 if [ -n "$CONFIG_FILE" ]; then
   [ -r "$CONFIG_FILE" ] || die "cannot read config file: $CONFIG_FILE"
   # shellcheck disable=SC1090
@@ -143,7 +148,10 @@ if [ -n "$CONFIG_FILE" ]; then
 elif [ -r "$MBC_DIR/install.conf" ]; then
   # shellcheck disable=SC1090,SC1091
   . "$MBC_DIR/install.conf"
+  SAVED_CONF=1
 fi
+# The saved module list, to say when a command line option replaces it.
+SAVED_MODULES=$MODULES
 apply_overrides
 
 for key in $PATH_KEYS; do
@@ -164,6 +172,9 @@ IFS=$old_ifs; set +f
 SKILL_DIRS=$dirs
 for m in $MODULES; do
   in_list "$m" "$KNOWN_MODULES" || die "unknown module: $m (known: $KNOWN_MODULES)"
+done
+for m in $MODULES_SEEN; do
+  case $m in *[!a-z-]*) die "MODULES_SEEN has a bad name: $m" ;; esac
 done
 case $PROMPT_THEME in oh-my-posh|none) ;; *) die "PROMPT_THEME must be oh-my-posh or none: $PROMPT_THEME" ;; esac
 for g in $BREW_GROUPS; do
@@ -825,6 +836,11 @@ printf '\n'
 row "Install to" "$(short "$MBC_DIR")"
 row "Modules" "${ACTIVE:-none}"
 [ -z "$SKIPPED" ] || row "Skipped" "$SKIPPED (see warnings)"
+if [ "$SAVED_CONF" = 1 ] && [ "$MODULES" != "$SAVED_MODULES" ]; then
+  if [ "$DRY_RUN" = 1 ]; then row "Saved list" "this list will replace it. It was: ${SAVED_MODULES:-none}"
+  else row "Saved list" "replaced. It was: ${SAVED_MODULES:-none}"
+  fi
+fi
 
 if [ "$DRY_RUN" != 1 ]; then
   mkdir -p "$MBC_DIR"

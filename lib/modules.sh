@@ -33,6 +33,22 @@ LINK_MODULES='skills|SKILL_DIRS|skill|SKILL.md|Agent skills'
 # the module is in the list (MBC_MODULES in settings.zsh).
 OTHER_MODULES="ssh-agent"
 
+# Help for the module question of setup.sh, in the order of the question. Each
+# line: name|help|the command of the app|the name of the app in /Applications.
+# The last two fields are only for an app module. They make the hint "found on
+# this machine".
+# shellcheck disable=SC2034 # Read by setup.sh.
+MODULE_INFO='zsh|Shell options, aliases, the prompt, and the zsh plugins.||
+git|Shared git settings.||
+vim|Shared vim settings.||
+tmux|Shared tmux settings and the status bar.||
+ssh|GitHub key settings for ssh.||
+ssh-agent|One ssh-agent for all shells. For a Mac that you SSH into, not a desktop that has its own agent.||
+ghostty|Copy the Ghostty config if none exists.|ghostty|Ghostty
+zed|Copy the Zed settings if none exist.|zed|Zed
+vscode|Copy the VS Code settings if none exist.|code|Visual Studio Code
+skills|Link the agent skills into SKILL_DIRS.||'
+
 # block_names, app_names, link_names: the name of each module, one on each line.
 block_names() { printf '%s\n' "$BLOCK_MODULES" | cut -d'|' -f1; }
 app_names() { printf '%s\n' "$APP_MODULES" | cut -d'|' -f1; }

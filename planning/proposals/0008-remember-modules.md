@@ -1,6 +1,6 @@
 # 0008: Remember the module choices: a guided module question and an update command
 
-Status: accepted (2027-01-02). Read when: you change how setup chooses modules, the `configs` step, the saved `install.conf`, or you add an update command.
+Status: in-progress (2027-01-02). Read when: you change how setup chooses modules, the `configs` step, the saved `install.conf`, or you add an update command.
 Context: [overview.md](../overview.md), "What goes where". Related: [0007](0007-app-configs.md), backlog B2 and B5. History: [0009](../archive/proposals/0009-module-table.md).
 
 ## Problem
@@ -65,7 +65,7 @@ It does not run the other steps. `./setup.sh` still runs all of them. The zsh `u
 
 ### New modules (G4)
 
-`install.conf` also keeps `MODULES_SEEN`, the known modules at the last run. The engine compares it with `KNOWN_MODULES`. A module in `KNOWN_MODULES` and not in `MODULES_SEEN` is new. Doctor and `update` list it and show the question. A no keeps it out, and it is not offered again after `MODULES_SEEN` is saved. A machine with no `MODULES_SEEN` (an older install) treats the modules that are not in its list as seen, so that it does not get a burst of questions.
+`install.conf` also keeps `MODULES_SEEN`, the known modules when Mark last answered the module question. Phase 1 saves it. The engine compares it with `KNOWN_MODULES`. A module in `KNOWN_MODULES` and not in `MODULES_SEEN` is new. Doctor and `update` list it and show the question. A no keeps it out, and it is not offered again after `MODULES_SEEN` is saved. A machine with no `MODULES_SEEN` has not been asked, so the guided run asks the whole question once, and no notice is needed.
 
 ## Alternatives
 
@@ -76,11 +76,11 @@ It does not run the other steps. `./setup.sh` still runs all of them. The zsh `u
 
 ## Plan
 
-### Phase 1: the question and the saved list (accepted)
+### Phase 1: the question and the saved list (done)
 
-1. [ ] Add the module question to the `configs` step, with a saved default and the hint for the app modules. Make a run with no `--modules` start from the saved list. Files: `setup.sh`, `lib/configs.sh`. Done when: with piped answers, `./setup.sh configs` saves the chosen list; a second run with no input keeps it.
-2. [ ] Tests: the question with answers, the saved list, the list with no input, and `--modules` as an override. Files: `tests/setup_test.sh`, `tests/configs_test.sh`. Command: the two test files, also with `MBC_TEST_BASH=/bin/bash`.
-3. [ ] Documents: README (New machine, Choose what to install), `install.conf.example`, `planning/overview.md`.
+1. [x] Add the module question to the `configs` step, with a saved default and the hint for the app modules. Make a run with no `--modules` start from the saved list. Files: `setup.sh`, `lib/configs.sh`. Done when: with piped answers, `./setup.sh configs` saves the chosen list; a second run with no input keeps it. Setup asks once, so the question needs a mark that it was answered. The setting `MODULES_SEEN`, planned for phase 3, is that mark: it is empty until the question is answered, and then it holds the known modules. Phase 1 adds it, and phase 3 only uses it. A full run asks when it is empty. The named step (`./setup.sh configs`) always asks. `--modules`, `--set MODULES=...`, `--config`, and `--yes` ask nothing. The question runs inside `run_step`, after the skip checks, so that a skipped step never asks. The help text and the app hints are in `MODULE_INFO` in `lib/modules.sh`, and a test fails if a module is missing there.
+2. [x] Tests: the question with answers, the saved list, the list with no input, and `--modules` as an override. Files: `tests/setup_test.sh`, `tests/configs_test.sh`. Command: the two test files, also with `MBC_TEST_BASH=/bin/bash`.
+3. [x] Documents: README (New machine, Choose what to install), `install.conf.example`, `planning/overview.md`.
 
 ### Phase 2: the update command (accepted)
 
@@ -90,7 +90,7 @@ It does not run the other steps. `./setup.sh` still runs all of them. The zsh `u
 
 ### Phase 3: new modules (accepted)
 
-1. [ ] Save `MODULES_SEEN`. Show the new modules in doctor and `update`. Files: `lib/configs.sh`, `setup.sh`. Done when: a module added to `KNOWN_MODULES` shows once on a machine with a saved list, and not on a fresh install.
+1. [ ] Use `MODULES_SEEN` (phase 1 saves it when the question is answered). Show the new modules in doctor and `update`. Files: `lib/configs.sh`, `setup.sh`. Done when: a module added to `KNOWN_MODULES` shows once on a machine with a saved list, and not on a fresh install.
 2. [ ] Tests, and `install.conf.example` and README.
 
 ## Open questions

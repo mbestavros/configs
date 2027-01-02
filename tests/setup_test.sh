@@ -65,6 +65,17 @@ needs_each_step() {
   git config --global --unset user.email
 }
 
+# hide_tools NAME...: keep the system tools on PATH, but not these. A host can
+# have a real dnf, zed, or ghostty. The fakes stay in $T/bin.
+hide_tools() {
+  local names="" n
+  for n in "$@"; do names="$names ! -name $n"; done
+  mkdir -p "$T/sys"
+  # shellcheck disable=SC2086 # Split the list of tests for find.
+  find /usr/bin /bin -mindepth 1 -maxdepth 1 $names -exec sh -c 'ln -s "$@" "$0" 2>/dev/null' "$T/sys" {} +
+  export PATH="$T/bin:$T/sys"
+}
+
 # prereq_env OS: fake uname and xcode-select, and use only the system folders
 # on PATH, so that the real Homebrew and oh-my-posh are not found.
 # Make the Command Line Tools with: mkdir "$T/clt".
@@ -110,7 +121,7 @@ test_guided_skips_a_step_that_needs_a_prereq() {
   setup
   prereq_env Darwin
   needs_each_step
-  printf 'n\nn\nn\nn\n' | setup_sh
+  printf 'n\nn\nn\nn\n' | setup_sh --modules "zsh git vim tmux"
   check 'grep -q "^Prerequisites" "$T/out"' "no prerequisites section"
   check '[ "$(grep -c "Continue?" "$T/out")" = 4 ]' "asked about the blocked step"
   check 'grep -q "git      skipped: needs Command Line Tools" "$T/out"' "git not skipped"
@@ -225,12 +236,12 @@ test_guided_applies_each_step() {
 test_guided_skip_always() {
   setup
   needs_each_step
-  printf 'n\nn\ns\nn\nn\n' | setup_sh
+  printf 'n\nn\ns\nn\nn\n' | setup_sh --modules "zsh git vim tmux"
   check 'grep -q "^SKIP_STEPS=git$" "$HOME/.config/mbconfigs/install.conf"' "skip not saved"
   setup_sh doctor
   check 'grep -q "git  *skipped: saved in SKIP_STEPS" "$T/out"' "doctor does not show the saved skip"
   check '! grep -q "git  *needs action" "$T/out"' "doctor shows the saved skip as a problem"
-  printf 'y\n' | setup_sh configs
+  printf 'y\n' | setup_sh configs --modules "zsh git vim tmux"
   check 'grep -q "^SKIP_STEPS=git$" "$HOME/.config/mbconfigs/install.conf"' "install lost SKIP_STEPS"
   setup_sh git
   check 'grep -q "git  *skipped: saved in SKIP_STEPS" "$T/out"' "second run did not skip git"
@@ -240,7 +251,7 @@ test_guided_skip_always() {
 test_guided_quit_and_details() {
   setup
   needs_each_step
-  printf 'n\nn\nn\nd\nq\n' | setup_sh
+  printf 'n\nn\nn\nd\nq\n' | setup_sh --modules "zsh git vim tmux"
   check 'grep -q "Key  *~/.ssh/id_ed25519" "$T/out"' "d did not show the details"
   check '[ "$(grep -c "Continue?" "$T/out")" = 5 ]' "d did not ask again"
   check 'grep -q "^Stopped" "$T/out"' "q did not stop"
@@ -349,12 +360,7 @@ test_packages_on_fedora() {
   check '[ ! -e "$T/state/dnf.log" ] && [ ! -e "$T/state/sudo.log" ]' "setup ran dnf"
   check 'grep -q "packages  *skipped" "$T/out"' "step not skipped"
   rm "$T/bin/dnf"
-  # Hide a real dnf: link the system tools except dnf.
-  if command -v dnf >/dev/null; then
-    mkdir "$T/sys"
-    find /usr/bin /bin -mindepth 1 -maxdepth 1 ! -name dnf -exec sh -c 'ln -s "$@" "$0" 2>/dev/null' "$T/sys" {} +
-    export PATH="$T/bin:$T/sys"
-  fi
+  if command -v dnf >/dev/null; then hide_tools dnf; fi
   setup_sh doctor
   check 'grep -q "packages  *skipped: no package list for this system" "$T/out"' "other Linux not skipped"
   teardown
@@ -372,6 +378,101 @@ test_package_lists_are_valid() {
     out=$(HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_MBC_GROUPS="core desktop" /usr/bin/env PATH="$ORIG_PATH" brew bundle list --file="$REPO_DIR/Brewfile" --all 2>&1)
     check 'printf "%s\n" "$out" | grep -qx ghostty' "desktop group does not add ghostty"
   fi
+  teardown
+}
+
+# The module question (0008). A piped answer to the question comes first, then the answer to "Continue?".
+
+test_module_question_first_run_keeps_the_defaults() {
+  setup
+  printf '\ny\n' | setup_sh configs
+  check 'grep -q "^Modules. \[x\] marks the saved choice" "$T/out"' "no module question"
+  check 'grep -q "\[x\] zsh  *Shell options" "$T/out"' "zsh is not marked"
+  check 'grep -q "\[ \] ssh-agent  *One ssh-agent" "$T/out"' "ssh-agent is marked by default"
+  check 'grep -q "\[ \] ghostty" "$T/out"' "ghostty is marked by default"
+  check 'grep -qF "MODULES=zsh\ git\ vim\ tmux" "$HOME/.config/mbconfigs/install.conf"' "default modules not saved"
+  check 'grep -q "^MODULES_SEEN=.*ssh-agent.*skills" "$HOME/.config/mbconfigs/install.conf"' "MODULES_SEEN not saved"
+  check 'grep -q ">>> mbconfigs >>>" "$HOME/.tmux.conf"' "the install did not run after the question"
+  teardown
+}
+
+test_module_question_saves_the_chosen_list() {
+  setup
+  printf 'zsh   git\tssh-agent\ny\n' | setup_sh configs
+  check 'grep -qF "MODULES=zsh\ git\ ssh-agent" "$HOME/.config/mbconfigs/install.conf"' "chosen list not saved"
+  check 'grep -q ">>> mbconfigs >>>" "$HOME/.zshrc"' "zsh module not installed"
+  check '[ ! -e "$HOME/.tmux.conf" ] && [ ! -e "$HOME/.vimrc" ]' "a module that was not chosen was installed"
+  # A second run starts from the saved list. Enter keeps it.
+  printf '\ny\n' | setup_sh configs
+  check 'grep -q "\[x\] ssh-agent" "$T/out"' "the saved list is not marked"
+  check 'grep -q "\[ \] tmux" "$T/out"' "the defaults are marked again"
+  check 'grep -qF "MODULES=zsh\ git\ ssh-agent" "$HOME/.config/mbconfigs/install.conf"' "Enter changed the saved list"
+  teardown
+}
+
+test_module_question_checks_the_answer() {
+  setup
+  printf 'bogus tmux\nnone\ny\n' | setup_sh configs
+  check 'grep -q "Unknown: bogus. Known: zsh git" "$T/out"' "unknown module not reported"
+  check 'grep -qE "^MODULES=(\\\\ )?$|^MODULES=$|^MODULES='"''"'$" "$HOME/.config/mbconfigs/install.conf"' "none did not save an empty list"
+  teardown
+}
+
+test_module_question_asks_once_in_the_guided_run() {
+  setup
+  setup_sh </dev/null
+  check 'grep -q "Modules to install" "$T/out"' "a first run did not ask"
+  check '[ ! -e "$HOME/.config/mbconfigs/install.conf" ]' "the end of the input saved an answer"
+  printf '\n' | setup_sh configs
+  check 'grep -q "^MODULES_SEEN=" "$HOME/.config/mbconfigs/install.conf"' "no answer saved"
+  setup_sh </dev/null
+  check '! grep -q "Modules to install" "$T/out"' "the guided run asked again"
+  # The step by its name asks again, so that Mark can change the list. The end of the input keeps it.
+  before=$(cksum < "$HOME/.config/mbconfigs/install.conf")
+  setup_sh configs </dev/null
+  check 'grep -q "Modules to install" "$T/out"' "the named step did not ask"
+  check '[ "$(cksum < "$HOME/.config/mbconfigs/install.conf")" = "$before" ]' "the end of the input changed the saved list"
+  teardown
+}
+
+test_module_question_is_not_asked_for_an_answer_on_the_command_line() {
+  setup
+  printf 'y\n' | setup_sh configs --modules "zsh"
+  check '! grep -q "Modules to install" "$T/out"' "asked with --modules"
+  printf 'y\n' | setup_sh configs --set MODULES=zsh
+  check '! grep -q "Modules to install" "$T/out"' "asked with --set MODULES"
+  cp "$HOME/.config/mbconfigs/install.conf" "$T/file.conf"
+  printf 'y\n' | setup_sh configs --config "$T/file.conf"
+  check '! grep -q "Modules to install" "$T/out"' "asked with --config"
+  setup_sh configs --yes --set SKIP_STEPS=configs
+  check '! grep -q "Modules to install" "$T/out"' "asked with --yes"
+  teardown
+}
+
+test_module_question_is_not_asked_when_the_step_is_skipped() {
+  setup
+  setup_sh configs --set SKIP_STEPS=configs </dev/null
+  check '! grep -q "Modules to install" "$T/out"' "asked for a skipped step"
+  check 'grep -q "configs  *skipped" "$T/out"' "step not skipped"
+  teardown
+}
+
+test_module_question_hints_at_apps_on_the_machine() {
+  setup
+  hide_tools ghostty zed code
+  fake ghostty 'exit 0'
+  setup_sh configs </dev/null
+  check 'grep -q "\[ \] ghostty  .*Found on this machine\." "$T/out"' "ghostty is on PATH and has no hint"
+  check '! grep -q "\[ \] zed  .*Found on this machine" "$T/out"' "a hint for an app that is not there"
+  check '! grep -q "\[ \] zsh  .*Found on this machine" "$T/out"' "a hint for a module with no app"
+  # On macOS, the app can be in /Applications with no command on PATH.
+  prereq_env Darwin
+  hide_tools ghostty zed code
+  mkdir -p "$T/clt" "$T/apps/Zed.app"
+  rm "$T/bin/ghostty"
+  MBC_APP_DIRS="$T/apps" setup_sh configs </dev/null
+  check 'grep -q "\[ \] zed  .*Found on this machine\." "$T/out"' "Zed.app is not found"
+  check '! grep -q "\[ \] ghostty  .*Found on this machine" "$T/out"' "ghostty found with no app"
   teardown
 }
 

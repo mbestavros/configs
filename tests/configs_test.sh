@@ -646,4 +646,48 @@ test_block_body_keeps_special_characters() {
   teardown
 }
 
+# A run with no --modules starts from the saved list. --modules replaces it, and
+# the output says so.
+test_saved_module_list_and_the_override() {
+  setup
+  run --modules "zsh git"
+  check '! grep -q "Saved list" "$T/out"' "said that a first list replaced a saved one"
+  run
+  check 'grep -qF "MODULES=zsh\ git" "$HOME/.config/mbconfigs/install.conf"' "a run with no --modules changed the saved list"
+  check '[ ! -e "$HOME/.tmux.conf" ]' "a run with no --modules installed a module that is not saved"
+  check '! grep -q "Saved list" "$T/out"' "said that the saved list was replaced with no option"
+  engine install --dry-run --modules "zsh"
+  check 'grep -q "Saved list  *this list will replace it. It was: zsh git" "$T/out"' "a dry run did not say that the list replaces the saved one"
+  check 'grep -qF "MODULES=zsh\ git" "$HOME/.config/mbconfigs/install.conf"' "a dry run changed the saved list"
+  run --modules "zsh"
+  check 'grep -q "Saved list  *replaced. It was: zsh git" "$T/out"' "the override was not reported"
+  check 'grep -qF "MODULES=zsh " "$HOME/.config/mbconfigs/install.conf" || grep -q "^MODULES=zsh$" "$HOME/.config/mbconfigs/install.conf"' "the new list is not saved"
+  run --config "$HOME/.config/mbconfigs/install.conf" --modules "zsh git"
+  check '! grep -q "Saved list" "$T/out"' "reported a saved list with --config"
+  teardown
+}
+
+test_modules_seen_is_saved_and_checked() {
+  setup
+  run --modules zsh --set "MODULES_SEEN=zsh git ssh-agent"
+  check 'grep -qF "MODULES_SEEN=zsh\ git\ ssh-agent" "$HOME/.config/mbconfigs/install.conf"' "MODULES_SEEN not saved"
+  run
+  check 'grep -qF "MODULES_SEEN=zsh\ git\ ssh-agent" "$HOME/.config/mbconfigs/install.conf"' "a plain install lost MODULES_SEEN"
+  run --set "MODULES_SEEN=Bad!"
+  check 'grep -q "MODULES_SEEN has a bad name" "$T/out"' "a bad MODULES_SEEN was accepted"
+  teardown
+}
+
+test_module_info_lists_each_module() {
+  setup
+  known=$(bash -c '. "$1/lib/modules.sh"; known_modules' _ "$REPO_DIR")
+  info=$(bash -c '. "$1/lib/modules.sh"; printf "%s\n" "$MODULE_INFO" | cut -d"|" -f1 | tr "\n" " "' _ "$REPO_DIR")
+  check '[ "${info% }" = "$known" ]' "MODULE_INFO and the modules differ. Info: $info. Modules: $known."
+  bash -c '. "$1/lib/modules.sh"; printf "%s\n" "$MODULE_INFO"' _ "$REPO_DIR" > "$T/info"
+  while IFS='|' read -r name help cmd app; do
+    check '[ -n "$help" ]' "module $name has no help text"
+  done < "$T/info"
+  teardown
+}
+
 run_tests

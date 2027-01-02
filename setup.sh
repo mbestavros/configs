@@ -6,6 +6,8 @@ set -euo pipefail
 REPO_DIR=$(cd "$(dirname "$0")" && pwd -P)
 # shellcheck source=lib/output.sh
 . "$REPO_DIR/lib/output.sh"
+# shellcheck source=lib/modules.sh
+. "$REPO_DIR/lib/modules.sh"
 
 STEPS="packages shell configs git ssh github"
 # The tests use another file and other folders.
@@ -65,6 +67,9 @@ Options:
 
 If the input ends (for example, </dev/null), each question gets the answer no.
 
+The configs step asks which modules to install, once. Run ./setup.sh configs
+to choose again. --modules, --set MODULES=..., and --config are answers already.
+
 Modules: zsh git vim tmux ssh ssh-agent ghostty zed vscode skills
 See install.conf.example for all settings.
 EOF
@@ -73,6 +78,8 @@ EOF
 in_list() { case " $2 " in *" $1 "*) return 0 ;; esac; return 1; }
 
 COMMAND="" ONLY="" YES=0
+# 1 if the command line gave the modules or a settings file. Setup asks no question then.
+MODULES_GIVEN=0
 ENGINE_OPTS=()
 # The options that say where the settings are. save gets only these.
 WHERE_OPTS=()
@@ -82,9 +89,11 @@ while [ $# -gt 0 ]; do
     --diff|-f|--force) ENGINE_OPTS+=("$1") ;;
     -c|--config|-d|--dir)
       [ $# -ge 2 ] || die "$1 needs a value"
+      [ "$1" != -c ] && [ "$1" != --config ] || MODULES_GIVEN=1
       ENGINE_OPTS+=("$1" "$2"); WHERE_OPTS+=("$1" "$2"); shift ;;
     -m|--modules|-s|--set)
       [ $# -ge 2 ] || die "$1 needs a value"
+      case $1:$2 in -m:*|--modules:*|*:MODULES=*) MODULES_GIVEN=1 ;; esac
       ENGINE_OPTS+=("$1" "$2"); shift ;;
     -h|--help) usage; exit 0 ;;
     -*) usage >&2; die "unknown option: $1" ;;
@@ -133,11 +142,11 @@ confirm() {
   fi
 }
 
-SSH_KEY="" SKIP_STEPS="" LOGIN_SHELL="" BREW_GROUPS=""
+SSH_KEY="" SKIP_STEPS="" LOGIN_SHELL="" BREW_GROUPS="" MODULES="" MODULES_SEEN=""
 load_settings() {
   local settings
   settings=$(engine settings) || exit 1
-  eval "$(printf '%s\n' "$settings" | grep -E '^(SSH_KEY|SKIP_STEPS|LOGIN_SHELL|BREW_GROUPS)=')"
+  eval "$(printf '%s\n' "$settings" | grep -E '^(SSH_KEY|SKIP_STEPS|LOGIN_SHELL|BREW_GROUPS|MODULES|MODULES_SEEN)=')"
 }
 
 # ---Prerequisites---
@@ -368,6 +377,57 @@ apply_shell() {
 }
 
 # CONFIGS_RC: the exit code of a check that already ran.
+# module_found COMMAND APP: true if the app is on this machine. On macOS, it
+# looks for APP.app in the application folders. The tests replace the list.
+module_found() {
+  local d
+  if [ -n "$1" ] && command -v "$1" >/dev/null; then return 0; fi
+  [ "$(uname -s)" = Darwin ] && [ -n "$2" ] || return 1
+  # shellcheck disable=SC2086 # Split the list of folders.
+  for d in ${MBC_APP_DIRS:-/Applications $HOME/Applications}; do
+    [ -d "$d/$2.app" ] && return 0
+  done
+  return 1
+}
+
+# ask_modules: show each module, and ask which ones to install. The answer
+# goes to install.conf with MODULES_SEEN, so that setup asks only once. An
+# empty answer keeps the saved list. Return 0 if the list changed, 1 if not.
+# At the end of the input, save nothing.
+ask_modules() {
+  local name help cmd app mark found known list old=$MODULES m bad
+  known=$(known_modules)
+  printf '\nModules. [x] marks the saved choice.\n'
+  while IFS='|' read -r name help cmd app; do
+    mark="[ ]"; in_list "$name" "$MODULES" && mark="[x]"
+    found=""; ! module_found "$cmd" "$app" || found=" Found on this machine."
+    printf '  %s %-10s %s%s\n' "$mark" "$name" "$help" "$found"
+  done <<< "$MODULE_INFO"
+  while :; do
+    printf '\n  Modules to install, separated by spaces. Enter keeps the marked ones. "none" installs none: '
+    read_answer || return 1
+    list=$(printf '%s' "$ANSWER" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
+    case $list in "") list=$MODULES ;; none) list="" ;; esac
+    bad=""
+    for m in $list; do in_list "$m" "$known" || bad="${bad:+$bad }$m"; done
+    [ -z "$bad" ] && break
+    printf '  Unknown: %s. Known: %s\n' "$bad" "$known"
+  done
+  save_setting MODULES "$list"
+  save_setting MODULES_SEEN "$known"
+  MODULES=$list MODULES_SEEN=$known
+  [ "$list" != "$old" ]
+}
+
+# before_configs: ask which modules to install. Setup asks once on a machine,
+# and each time that Mark names the step. A module list or a settings file on
+# the command line is an answer already. Return 0 if the list changed.
+before_configs() {
+  [ "$MODULES_GIVEN" = 0 ] || return 1
+  [ -z "$MODULES_SEEN" ] || in_list configs "$ONLY" || return 1
+  ask_modules
+}
+
 check_configs() {
   local rc=${CONFIGS_RC:-}
   [ -n "$rc" ] || { rc=0; engine check >/dev/null 2>&1 || rc=$?; }
@@ -521,6 +581,10 @@ result_of() {
 run_step() {
   local step=$1 label=$2 rc
   run_check "$step"
+  case $RC in 2|3) ;; *)
+    # A step can ask a question first. If its answer changed something, check again.
+    if declare -F "before_$step" >/dev/null && "before_$step"; then run_check "$step"; fi ;;
+  esac
   case $RC in
     0) printf '%s  done: %s\n' "$label" "$STATUS"; result "$step" "done"; return 0 ;;
     2|3) printf '%s  skipped: %s\n' "$label" "$STATUS"; result "$step" skipped; return 0 ;;

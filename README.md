@@ -25,7 +25,7 @@ cd configs
 |---|---|---|
 | `packages` | Each package in the lists is installed (see Packages) | macOS: `brew bundle install`. Fedora: shows the `sudo dnf install` command for you to run. |
 | `shell` | `LOGIN_SHELL` (default `/bin/zsh`) is the login shell | `chsh -s`. If the shell is not in `/etc/shells`, it first asks again before it adds the shell with `sudo`. |
-| `configs` | The installed configs match the clone | Install the config modules (see Install) |
+| `configs` | The installed configs match the clone | Asks which modules to install, once (see Choose what to install), then installs them (see Install) |
 | `git` | `user.name` and `user.email` are set | Asks for each value and writes it with `git config --global` |
 | `ssh` | The key at `SSH_KEY` exists | `ssh-keygen -t ed25519`. Shows the public key for you to add to GitHub. |
 | `github` | `gh auth status` succeeds (skipped if `gh` is not installed) | `gh auth login` |
@@ -62,7 +62,13 @@ To see what other settings would change, give them to doctor, for example `./set
 
 ## Choose what to install
 
-Default modules: `zsh git vim tmux`. Opt-in modules: `ssh ssh-agent ghostty zed vscode skills`. A saved `install.conf` keeps its module list, so a machine that installed before tmux was a default gets it only with `--modules`.
+Default modules: `zsh git vim tmux`. Opt-in modules: `ssh ssh-agent ghostty zed vscode skills`.
+
+The first time that the `configs` step runs on a machine, setup lists each module with a line of help, and asks which ones to install. An app module shows "Found on this machine" when setup finds the app. Press Enter to keep the marked modules, which are the saved list or the defaults. Type the names, separated by spaces, to choose others. Type `none` to install none. Setup saves the answer in `install.conf` as `MODULES`, and it does not ask again in a full run. To change the choice later, run `./setup.sh configs`. It asks again, with the saved list marked.
+
+- A saved `install.conf` keeps its module list, so a machine that installed before tmux was a default gets it only when you choose it in the question.
+- `--modules LIST` (or `--set MODULES=LIST`, or a settings file with `--config`) is an answer already. Setup then asks nothing. It replaces the saved list, saves the new one, and says so in the output.
+- `--yes` and an input that ends (`</dev/null`) ask nothing and keep the saved list.
 
 ```sh
 ./setup.sh configs --modules "zsh git vim ssh ssh-agent"
